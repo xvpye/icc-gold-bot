@@ -1,0 +1,54 @@
+name: ICC gold alerts
+
+on:
+  schedule:
+    - cron: '*/5 * * * *' # every 5 minutes (GitHub may delay a run by a few minutes)
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: 'Send a test notification to your phone'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: icc-alerts
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run ICC scan
+        env:
+          DATA_SOURCE: ${{ vars.DATA_SOURCE }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          OANDA_API_KEY: ${{ secrets.OANDA_API_KEY }}
+          OANDA_ENV: ${{ vars.OANDA_ENV }}
+          INSTRUMENT: ${{ vars.INSTRUMENT }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SEND_TEST: ${{ inputs.send_test }}
+        run: node bot.js
+
+      - name: Save state and chart data
+        run: |
+          git config user.name "icc-bot"
+          git config user.email "icc-bot@users.noreply.github.com"
+          git add state.json docs/data.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "ICC update"
+            git push
+          fi
