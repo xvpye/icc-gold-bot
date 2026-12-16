@@ -110,6 +110,7 @@ async function notify(title, body, tags) {
     sent.push(`ntfy ${r.status}`);
   }
   if (CFG.tgToken && CFG.tgChat) {
+    // (chat id comes from the TELEGRAM_CHAT_ID secret, or is found automatically - see findTelegramChat)
     const r = await fetch(`https://api.telegram.org/bot${CFG.tgToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -119,6 +120,23 @@ async function notify(title, body, tags) {
   }
   if (!sent.length) console.log('No notification channel set (NTFY_TOPIC or TELEGRAM_*).');
   console.log(`notify: ${title} | ${body} -> ${sent.join(', ')}`);
+}
+
+// If only the bot token is set, find the chat of whoever last messaged the bot (send it /start once).
+async function findTelegramChat(prevState) {
+  if (!CFG.tgToken || CFG.tgChat) return;
+  if (prevState && prevState.tgChat) { CFG.tgChat = String(prevState.tgChat); return; }
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${CFG.tgToken}/getUpdates`);
+    const j = await r.json();
+    if (!j.ok) { console.log('Telegram token problem:', j.description); return; }
+    const msgs = (j.result || []).map((u) => u.message || u.edited_message || u.channel_post).filter(Boolean);
+    const last = msgs[msgs.length - 1];
+    if (last) { CFG.tgChat = String(last.chat.id); console.log('Telegram chat found.'); }
+    else console.log('Telegram: no chat yet. Open your bot in Telegram and send /start.');
+  } catch (e) {
+    console.log('Telegram lookup failed:', e.message);
+  }
 }
 
 const TAGS = {
@@ -150,6 +168,9 @@ function writeIfChanged(file, obj) {
 }
 
 (async () => {
+  const prevState = readJSON(STATE_FILE, null);
+  await findTelegramChat(prevState);
+
   if (CFG.sendTest) {
     await notify(`${SYMBOL} ICC bot: test`, 'If you can read this, alerts reach your phone.', 'bell');
   }
@@ -157,7 +178,7 @@ function writeIfChanged(file, obj) {
   const { h4, h1, source } = await getBars();
   if (h1.length < 300 || h4.length < 50) throw new Error(`Not enough price history (${h1.length} 1H / ${h4.length} 4H bars).`);
   const result = ICC.run(h4, h1);
-  const prev = readJSON(STATE_FILE, null);
+  const prev = prevState;
   const lastSent = prev ? prev.lastEventTime || 0 : null;
 
   const fresh = lastSent === null ? [] : result.events.filter((e) => e.time > lastSent);
@@ -179,7 +200,9 @@ function writeIfChanged(file, obj) {
   }
 
   const lastEventTime = result.events.length ? result.events[result.events.length - 1].time : 0;
-  writeIfChanged(STATE_FILE, { lastEventTime: Math.max(lastEventTime, lastSent || 0) });
+  // the Telegram chat id is only a number that lets this bot reach you; it can't be used to read your chats
+  const remembered = !process.env.TELEGRAM_CHAT_ID && CFG.tgChat ? { tgChat: CFG.tgChat } : {};
+  writeIfChanged(STATE_FILE, Object.assign({ lastEventTime: Math.max(lastEventTime, lastSent || 0) }, remembered));
 
   const lastBar = h1[h1.length - 1];
   writeIfChanged(DATA_FILE, {

@@ -20,7 +20,10 @@ Analysis only. It never places trades. Not financial advice.
 1. Install the **ntfy** app (iPhone or Android).
 2. Tap **+**, subscribe to a topic with a long random name nobody would guess, e.g. `jay-gold-icc-7k3x9q2m`. Anyone who knows the name can read it, so keep it private.
 
-*(Optional, instead of or as well as ntfy: Telegram. Create a bot with @BotFather, then add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secrets.)*
+**Or use Telegram instead of (or as well as) ntfy:**
+1. In Telegram, open **@BotFather**, send `/newbot`, pick a name and a username ending in `bot`.
+2. BotFather replies with a **token**. Save it as the `TELEGRAM_BOT_TOKEN` secret (step 4).
+3. Open your new bot in Telegram and tap **Start**. The bot finds your chat by itself on its next run (no chat ID needed; `TELEGRAM_CHAT_ID` is optional).
 
 ### 3. Put this code on GitHub
 1. Make a free account at https://github.com and click **New repository**.
@@ -34,7 +37,8 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 | Name | Value |
 |---|---|
 | `TWELVEDATA_API_KEY` | your Twelve Data key |
-| `NTFY_TOPIC` | your ntfy topic name |
+| `NTFY_TOPIC` | your ntfy topic name (if using ntfy) |
+| `TELEGRAM_BOT_TOKEN` | your Telegram bot token (if using Telegram) |
 
 ### 5. Turn on the live chart
 Repo → **Settings → Pages** → Source: **Deploy from a branch** → Branch **main**, folder **/docs** → **Save**.
