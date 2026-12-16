@@ -1,0 +1,864 @@
+{
+ "symbol": "XAU/USD",
+ "from": "2023-12-17",
+ "to": "2026-12-16",
+ "bars1h": 21725,
+ "cost": 0.5,
+ "rr": 2,
+ "ranAt": "2026-12-16",
+ "variants": [
+  {
+   "name": "Base rules (4H/1H, 50% zone, 2R)",
+   "filters": [],
+   "all": {
+    "trades": 115,
+    "wins": 37,
+    "losses": 78,
+    "open": 0,
+    "winRate": 32.2,
+    "totalR": -6.88,
+    "lossStreak": 6,
+    "maxDrawdownR": -19.11,
+    "avgR": -0.06
+   },
+   "firstHalf": {
+    "trades": 57,
+    "wins": 18,
+    "losses": 39,
+    "open": 0,
+    "winRate": 31.6,
+    "totalR": -4.98,
+    "lossStreak": 0,
+    "maxDrawdownR": -19.11,
+    "avgR": -0.09
+   },
+   "secondHalf": {
+    "trades": 58,
+    "wins": 19,
+    "losses": 39,
+    "open": 0,
+    "winRate": 32.8,
+    "totalR": -1.9,
+    "lossStreak": 6,
+    "maxDrawdownR": -7.22,
+    "avgR": -0.03
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 2,
+     "wins": 1,
+     "losses": 1,
+     "open": 0,
+     "winRate": 50,
+     "totalR": 0.88,
+     "lossStreak": 1,
+     "maxDrawdownR": -1.07,
+     "avgR": 0.44
+    },
+    {
+     "year": 2024,
+     "trades": 41,
+     "wins": 13,
+     "losses": 28,
+     "open": 0,
+     "winRate": 31.7,
+     "totalR": -3.57,
+     "lossStreak": 1,
+     "maxDrawdownR": -19.11,
+     "avgR": -0.09
+    },
+    {
+     "year": 2025,
+     "trades": 37,
+     "wins": 11,
+     "losses": 26,
+     "open": 0,
+     "winRate": 29.7,
+     "totalR": -4.73,
+     "lossStreak": 0,
+     "maxDrawdownR": -14.58,
+     "avgR": -0.13
+    },
+    {
+     "year": 2026,
+     "trades": 35,
+     "wins": 12,
+     "losses": 23,
+     "open": 0,
+     "winRate": 34.3,
+     "totalR": 0.54,
+     "lossStreak": 6,
+     "maxDrawdownR": -7.22,
+     "avgR": 0.02
+    }
+   ],
+   "yearsUp": 2,
+   "last10": [
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1788825600,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1789030800,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1789340400,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1791860400,
+     "dir": 1,
+     "R": -1.02
+    },
+    {
+     "time": 1792468800,
+     "dir": 1,
+     "R": -1.02
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1796403600,
+     "dir": 1,
+     "R": -1
+    }
+   ]
+  },
+  {
+   "name": "+ London/NY session only",
+   "filters": [
+    "session"
+   ],
+   "all": {
+    "trades": 58,
+    "wins": 18,
+    "losses": 40,
+    "open": 0,
+    "winRate": 31,
+    "totalR": -5.52,
+    "lossStreak": 3,
+    "maxDrawdownR": -12.9,
+    "avgR": -0.1
+   },
+   "firstHalf": {
+    "trades": 29,
+    "wins": 9,
+    "losses": 20,
+    "open": 0,
+    "winRate": 31,
+    "totalR": -3.11,
+    "lossStreak": 1,
+    "maxDrawdownR": -12.9,
+    "avgR": -0.11
+   },
+   "secondHalf": {
+    "trades": 29,
+    "wins": 9,
+    "losses": 20,
+    "open": 0,
+    "winRate": 31,
+    "totalR": -2.41,
+    "lossStreak": 3,
+    "maxDrawdownR": -7.12,
+    "avgR": -0.08
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "open": 0,
+     "winRate": 0,
+     "totalR": 0,
+     "lossStreak": 0,
+     "maxDrawdownR": 0,
+     "avgR": 0
+    },
+    {
+     "year": 2024,
+     "trades": 26,
+     "wins": 7,
+     "losses": 19,
+     "open": 0,
+     "winRate": 26.9,
+     "totalR": -6.06,
+     "lossStreak": 1,
+     "maxDrawdownR": -12.9,
+     "avgR": -0.23
+    },
+    {
+     "year": 2025,
+     "trades": 17,
+     "wins": 6,
+     "losses": 11,
+     "open": 0,
+     "winRate": 35.3,
+     "totalR": 0.71,
+     "lossStreak": 1,
+     "maxDrawdownR": -8.14,
+     "avgR": 0.04
+    },
+    {
+     "year": 2026,
+     "trades": 15,
+     "wins": 5,
+     "losses": 10,
+     "open": 0,
+     "winRate": 33.3,
+     "totalR": -0.17,
+     "lossStreak": 3,
+     "maxDrawdownR": -5.06,
+     "avgR": -0.01
+    }
+   ],
+   "yearsUp": 1,
+   "last10": [
+    {
+     "time": 1775732400,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1776081600,
+     "dir": -1,
+     "R": -1.02
+    },
+    {
+     "time": 1777294800,
+     "dir": -1,
+     "R": 1.98
+    },
+    {
+     "time": 1782802800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1784883600,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1789030800,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    }
+   ]
+  },
+  {
+   "name": "+ with the daily trend only",
+   "filters": [
+    "trend"
+   ],
+   "all": {
+    "trades": 66,
+    "wins": 24,
+    "losses": 42,
+    "open": 0,
+    "winRate": 36.4,
+    "totalR": 4.55,
+    "lossStreak": 0,
+    "maxDrawdownR": -9.9,
+    "avgR": 0.07
+   },
+   "firstHalf": {
+    "trades": 33,
+    "wins": 10,
+    "losses": 23,
+    "open": 0,
+    "winRate": 30.3,
+    "totalR": -4.01,
+    "lossStreak": 0,
+    "maxDrawdownR": -9.9,
+    "avgR": -0.12
+   },
+   "secondHalf": {
+    "trades": 33,
+    "wins": 14,
+    "losses": 19,
+    "open": 0,
+    "winRate": 42.4,
+    "totalR": 8.56,
+    "lossStreak": 0,
+    "maxDrawdownR": -6.18,
+    "avgR": 0.26
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "open": 0,
+     "winRate": 0,
+     "totalR": 0,
+     "lossStreak": 0,
+     "maxDrawdownR": 0,
+     "avgR": 0
+    },
+    {
+     "year": 2024,
+     "trades": 20,
+     "wins": 6,
+     "losses": 14,
+     "open": 0,
+     "winRate": 30,
+     "totalR": -2.73,
+     "lossStreak": 1,
+     "maxDrawdownR": -8.54,
+     "avgR": -0.14
+    },
+    {
+     "year": 2025,
+     "trades": 20,
+     "wins": 8,
+     "losses": 12,
+     "open": 0,
+     "winRate": 40,
+     "totalR": 3.64,
+     "lossStreak": 0,
+     "maxDrawdownR": -7.21,
+     "avgR": 0.18
+    },
+    {
+     "year": 2026,
+     "trades": 26,
+     "wins": 10,
+     "losses": 16,
+     "open": 0,
+     "winRate": 38.5,
+     "totalR": 3.64,
+     "lossStreak": 0,
+     "maxDrawdownR": -6.18,
+     "avgR": 0.14
+    }
+   ],
+   "yearsUp": 2,
+   "last10": [
+    {
+     "time": 1783648800,
+     "dir": -1,
+     "R": 1.97
+    },
+    {
+     "time": 1784080800,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1786503600,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1788825600,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1789340400,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1797213600,
+     "dir": -1,
+     "R": 1.99
+    }
+   ]
+  },
+  {
+   "name": "+ skip very tight stops",
+   "filters": [
+    "minRisk"
+   ],
+   "all": {
+    "trades": 115,
+    "wins": 37,
+    "losses": 78,
+    "open": 0,
+    "winRate": 32.2,
+    "totalR": -6.88,
+    "lossStreak": 6,
+    "maxDrawdownR": -19.11,
+    "avgR": -0.06
+   },
+   "firstHalf": {
+    "trades": 57,
+    "wins": 18,
+    "losses": 39,
+    "open": 0,
+    "winRate": 31.6,
+    "totalR": -4.98,
+    "lossStreak": 0,
+    "maxDrawdownR": -19.11,
+    "avgR": -0.09
+   },
+   "secondHalf": {
+    "trades": 58,
+    "wins": 19,
+    "losses": 39,
+    "open": 0,
+    "winRate": 32.8,
+    "totalR": -1.9,
+    "lossStreak": 6,
+    "maxDrawdownR": -7.22,
+    "avgR": -0.03
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 2,
+     "wins": 1,
+     "losses": 1,
+     "open": 0,
+     "winRate": 50,
+     "totalR": 0.88,
+     "lossStreak": 1,
+     "maxDrawdownR": -1.07,
+     "avgR": 0.44
+    },
+    {
+     "year": 2024,
+     "trades": 41,
+     "wins": 13,
+     "losses": 28,
+     "open": 0,
+     "winRate": 31.7,
+     "totalR": -3.57,
+     "lossStreak": 1,
+     "maxDrawdownR": -19.11,
+     "avgR": -0.09
+    },
+    {
+     "year": 2025,
+     "trades": 37,
+     "wins": 11,
+     "losses": 26,
+     "open": 0,
+     "winRate": 29.7,
+     "totalR": -4.73,
+     "lossStreak": 0,
+     "maxDrawdownR": -14.58,
+     "avgR": -0.13
+    },
+    {
+     "year": 2026,
+     "trades": 35,
+     "wins": 12,
+     "losses": 23,
+     "open": 0,
+     "winRate": 34.3,
+     "totalR": 0.54,
+     "lossStreak": 6,
+     "maxDrawdownR": -7.22,
+     "avgR": 0.02
+    }
+   ],
+   "yearsUp": 2,
+   "last10": [
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1788825600,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1789030800,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1789340400,
+     "dir": -1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1791860400,
+     "dir": 1,
+     "R": -1.02
+    },
+    {
+     "time": 1792468800,
+     "dir": 1,
+     "R": -1.02
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1796403600,
+     "dir": 1,
+     "R": -1
+    }
+   ]
+  },
+  {
+   "name": "+ session and daily trend",
+   "filters": [
+    "session",
+    "trend"
+   ],
+   "all": {
+    "trades": 31,
+    "wins": 13,
+    "losses": 18,
+    "open": 0,
+    "winRate": 41.9,
+    "totalR": 7.26,
+    "lossStreak": 3,
+    "maxDrawdownR": -4.21,
+    "avgR": 0.23
+   },
+   "firstHalf": {
+    "trades": 15,
+    "wins": 6,
+    "losses": 9,
+    "open": 0,
+    "winRate": 40,
+    "totalR": 2.53,
+    "lossStreak": 1,
+    "maxDrawdownR": -4.21,
+    "avgR": 0.17
+   },
+   "secondHalf": {
+    "trades": 16,
+    "wins": 7,
+    "losses": 9,
+    "open": 0,
+    "winRate": 43.8,
+    "totalR": 4.73,
+    "lossStreak": 3,
+    "maxDrawdownR": -3.09,
+    "avgR": 0.3
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "open": 0,
+     "winRate": 0,
+     "totalR": 0,
+     "lossStreak": 0,
+     "maxDrawdownR": 0,
+     "avgR": 0
+    },
+    {
+     "year": 2024,
+     "trades": 13,
+     "wins": 5,
+     "losses": 8,
+     "open": 0,
+     "winRate": 38.5,
+     "totalR": 1.55,
+     "lossStreak": 1,
+     "maxDrawdownR": -4.21,
+     "avgR": 0.12
+    },
+    {
+     "year": 2025,
+     "trades": 9,
+     "wins": 5,
+     "losses": 4,
+     "open": 0,
+     "winRate": 55.6,
+     "totalR": 5.82,
+     "lossStreak": 0,
+     "maxDrawdownR": -4.1,
+     "avgR": 0.65
+    },
+    {
+     "year": 2026,
+     "trades": 9,
+     "wins": 3,
+     "losses": 6,
+     "open": 0,
+     "winRate": 33.3,
+     "totalR": -0.11,
+     "lossStreak": 3,
+     "maxDrawdownR": -3.03,
+     "avgR": -0.01
+    }
+   ],
+   "yearsUp": 2,
+   "last10": [
+    {
+     "time": 1765465200,
+     "dir": 1,
+     "R": 1.98
+    },
+    {
+     "time": 1768474800,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1768838400,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1773302400,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1776081600,
+     "dir": -1,
+     "R": -1.02
+    },
+    {
+     "time": 1777294800,
+     "dir": -1,
+     "R": 1.98
+    },
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    }
+   ]
+  },
+  {
+   "name": "+ all three filters",
+   "filters": [
+    "session",
+    "trend",
+    "minRisk"
+   ],
+   "all": {
+    "trades": 31,
+    "wins": 13,
+    "losses": 18,
+    "open": 0,
+    "winRate": 41.9,
+    "totalR": 7.26,
+    "lossStreak": 3,
+    "maxDrawdownR": -4.21,
+    "avgR": 0.23
+   },
+   "firstHalf": {
+    "trades": 15,
+    "wins": 6,
+    "losses": 9,
+    "open": 0,
+    "winRate": 40,
+    "totalR": 2.53,
+    "lossStreak": 1,
+    "maxDrawdownR": -4.21,
+    "avgR": 0.17
+   },
+   "secondHalf": {
+    "trades": 16,
+    "wins": 7,
+    "losses": 9,
+    "open": 0,
+    "winRate": 43.8,
+    "totalR": 4.73,
+    "lossStreak": 3,
+    "maxDrawdownR": -3.09,
+    "avgR": 0.3
+   },
+   "years": [
+    {
+     "year": 2023,
+     "trades": 0,
+     "wins": 0,
+     "losses": 0,
+     "open": 0,
+     "winRate": 0,
+     "totalR": 0,
+     "lossStreak": 0,
+     "maxDrawdownR": 0,
+     "avgR": 0
+    },
+    {
+     "year": 2024,
+     "trades": 13,
+     "wins": 5,
+     "losses": 8,
+     "open": 0,
+     "winRate": 38.5,
+     "totalR": 1.55,
+     "lossStreak": 1,
+     "maxDrawdownR": -4.21,
+     "avgR": 0.12
+    },
+    {
+     "year": 2025,
+     "trades": 9,
+     "wins": 5,
+     "losses": 4,
+     "open": 0,
+     "winRate": 55.6,
+     "totalR": 5.82,
+     "lossStreak": 0,
+     "maxDrawdownR": -4.1,
+     "avgR": 0.65
+    },
+    {
+     "year": 2026,
+     "trades": 9,
+     "wins": 3,
+     "losses": 6,
+     "open": 0,
+     "winRate": 33.3,
+     "totalR": -0.11,
+     "lossStreak": 3,
+     "maxDrawdownR": -3.03,
+     "avgR": -0.01
+    }
+   ],
+   "yearsUp": 2,
+   "last10": [
+    {
+     "time": 1765465200,
+     "dir": 1,
+     "R": 1.98
+    },
+    {
+     "time": 1768474800,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1768838400,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1773302400,
+     "dir": 1,
+     "R": -1.01
+    },
+    {
+     "time": 1776081600,
+     "dir": -1,
+     "R": -1.02
+    },
+    {
+     "time": 1777294800,
+     "dir": -1,
+     "R": 1.98
+    },
+    {
+     "time": 1786708800,
+     "dir": 1,
+     "R": 1.99
+    },
+    {
+     "time": 1790780400,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1794924000,
+     "dir": -1,
+     "R": -1.01
+    },
+    {
+     "time": 1795690800,
+     "dir": -1,
+     "R": -1.01
+    }
+   ]
+  }
+ ]
+}
