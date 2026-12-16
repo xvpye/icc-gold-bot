@@ -1,0 +1,47 @@
+name: ICC backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Years of history to test'
+        default: '3'
+  schedule:
+    - cron: '17 12 * * 6' # every Saturday, re-run with the latest week included
+
+permissions:
+  contents: write
+
+concurrency:
+  group: icc-alerts
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run backtest
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          TD_SYMBOL: ${{ vars.TD_SYMBOL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BACKTEST_YEARS: ${{ inputs.years || '3' }}
+        run: node backtest.js
+      - name: Save results
+        run: |
+          git config user.name "icc-bot"
+          git config user.email "icc-bot@users.noreply.github.com"
+          git add -A BACKTEST.md docs/backtest.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Backtest results"
+            git pull --rebase --quiet || true
+            git push
+          fi
