@@ -143,8 +143,13 @@
           s.armed = true;
           const target = cl + d * o.rr * risk;
           const trade = { dir: d, entry: cl, stop, target, risk, time: e.tc };
-          if (!s.trade) s.trade = trade;
-          emit('TRIGGER', e.tc, { trade, swing: s.swing });
+          // optional filter (used by the backtest to test session / trend / risk filters)
+          if (o.filter && !o.filter(trade, i, ltf)) {
+            emit('FILTERED', e.tc, { trade });
+          } else {
+            if (!s.trade) s.trade = trade;
+            emit('TRIGGER', e.tc, { trade, swing: s.swing });
+          }
         }
       }
 
