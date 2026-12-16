@@ -130,7 +130,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
     </div>
     <div class="scroll">
       <table class="tbl stack" id="tradeTbl">
-        <thead><tr><th>Entry time (ET)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Result</th></tr></thead>
+        <thead><tr><th>Entry time (ET)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Filters</th><th>Result</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -274,7 +274,9 @@ async function loadScore() {
     $('scoreSec').hidden = false;
     const since = nyText(t.startedAt);
     $('scoreHead').textContent = fs.trades ? `Forward test: ${sgn(fs.totalR)} over ${fs.trades} trades` : 'Forward test: waiting for the first trade';
-    $('scoreLede').textContent = `Every ICC signal the bot has sent since ${since} ET, held to the stop or the ${t.rr}R target. Before costs. Paper results, not financial advice.`;
+    const ff = t.forward.filteredScore;
+    const trendTxt = t.dailyTrend === 1 ? 'up' : t.dailyTrend === -1 ? 'down' : 'unknown';
+    $('scoreLede').textContent = `Every ICC signal the bot has sent since ${since} ET, held to the stop or the ${t.rr}R target, before costs. Trades that pass both filters (daily trend + London/NY hours): ${ff ? `${ff.trades}, ${sgn(ff.totalR)}` : '0'}. Daily trend right now: ${trendTxt}. Paper results, not financial advice.`;
     $('sTrades').textContent = fs.trades;
     $('sWin').textContent = fs.trades ? `${fs.winRate}%` : '–';
     $('sR').textContent = sgn(fs.totalR);
@@ -284,8 +286,8 @@ async function loadScore() {
     const label = t.forward.trades.length ? '' : ' (before the bot started)';
     $('tradeTbl').querySelector('tbody').innerHTML = rows.map((x) => {
       const res = x.result === 'open' ? 'Open' : x.result === 'win' ? `<span class="w">Target +${t.rr}R</span>` : '<span class="l">Stop −1R</span>';
-      return `<tr><td>${esc(nyText(x.time))}${esc(label)}</td><td>${x.dir === -1 ? 'Sell' : 'Buy'}</td><td>${f2(x.entry)}</td><td>${f2(x.stop)}</td><td>${f2(x.target)}</td><td>${res}</td></tr>`;
-    }).join('') || '<tr><td colspan="6">No trades yet.</td></tr>';
+      return `<tr><td>${esc(nyText(x.time))}${esc(label)}</td><td>${x.dir === -1 ? 'Sell' : 'Buy'}</td><td>${f2(x.entry)}</td><td>${f2(x.stop)}</td><td>${f2(x.target)}</td><td>${x.filters ? (x.filters.pass ? 'Pass' : `Fail (${[!x.filters.trend && 'trend', !x.filters.session && 'hours'].filter(Boolean).join(', ')})`) : '–'}</td><td>${res}</td></tr>`;
+    }).join('') || '<tr><td colspan="7">No trades yet.</td></tr>';
   } catch (e) { /* trade log not written yet */ }
   try {
     const r = await fetch(`backtest.json?t=${Date.now()}`, { cache: 'no-store' });
