@@ -1,0 +1,171 @@
+{
+ "startedAt": 1797458101,
+ "rr": 2,
+ "forward": {
+  "score": {
+   "trades": 0,
+   "wins": 0,
+   "losses": 0,
+   "open": 0,
+   "winRate": 0,
+   "totalR": 0,
+   "lossStreak": 0,
+   "maxDrawdownR": 0
+  },
+  "filteredScore": {
+   "trades": 0,
+   "wins": 0,
+   "losses": 0,
+   "open": 0,
+   "winRate": 0,
+   "totalR": 0,
+   "lossStreak": 0,
+   "maxDrawdownR": 0
+  },
+  "trades": []
+ },
+ "dailyTrend": -1,
+ "window": {
+  "score": {
+   "trades": 8,
+   "wins": 2,
+   "losses": 6,
+   "open": 0,
+   "winRate": 25,
+   "totalR": -2,
+   "lossStreak": 6,
+   "maxDrawdownR": -6
+  },
+  "trades": [
+   {
+    "time": 1789030800,
+    "dir": -1,
+    "entry": 4395.51441,
+    "stop": 4432.62411,
+    "target": 4321.29501,
+    "risk": 37.109699999999975,
+    "exitTime": 1789070400,
+    "result": "win",
+    "R": 2,
+    "filters": {
+     "trend": false,
+     "session": true,
+     "pass": false
+    }
+   },
+   {
+    "time": 1789340400,
+    "dir": -1,
+    "entry": 4338.39849,
+    "stop": 4403.795,
+    "target": 4207.605469999999,
+    "risk": 65.39651000000049,
+    "exitTime": 1790560800,
+    "result": "win",
+    "R": 2,
+    "filters": {
+     "trend": false,
+     "session": false,
+     "pass": false
+    }
+   },
+   {
+    "time": 1790780400,
+    "dir": -1,
+    "entry": 4167.5117,
+    "stop": 4220.14543,
+    "target": 4062.244240000001,
+    "risk": 52.63372999999956,
+    "exitTime": 1790946000,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": false,
+     "session": true,
+     "pass": false
+    }
+   },
+   {
+    "time": 1791860400,
+    "dir": 1,
+    "entry": 4178.78836,
+    "stop": 4150.51827,
+    "target": 4235.3285399999995,
+    "risk": 28.270089999999982,
+    "exitTime": 1791914400,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": false,
+     "session": false,
+     "pass": false
+    }
+   },
+   {
+    "time": 1792468800,
+    "dir": 1,
+    "entry": 4146.36503,
+    "stop": 4115.56507,
+    "target": 4207.9649500000005,
+    "risk": 30.799960000000283,
+    "exitTime": 1792490400,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": false,
+     "session": false,
+     "pass": false
+    }
+   },
+   {
+    "time": 1794924000,
+    "dir": -1,
+    "entry": 3851.59645,
+    "stop": 3887.60468,
+    "target": 3779.57999,
+    "risk": 36.00822999999991,
+    "exitTime": 1794931200,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": true,
+     "session": true,
+     "pass": true
+    }
+   },
+   {
+    "time": 1795690800,
+    "dir": -1,
+    "entry": 3555.95922,
+    "stop": 3606.46278,
+    "target": 3454.952100000001,
+    "risk": 50.50355999999965,
+    "exitTime": 1795748400,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": true,
+     "session": true,
+     "pass": true
+    }
+   },
+   {
+    "time": 1796403600,
+    "dir": 1,
+    "entry": 3766.22876,
+    "stop": 3631.08206,
+    "target": 4036.5221599999995,
+    "risk": 135.14669999999978,
+    "exitTime": 1797429600,
+    "result": "loss",
+    "R": -1,
+    "filters": {
+     "trend": false,
+     "session": false,
+     "pass": false
+    }
+   }
+  ],
+  "from": 1788458400
+ }
+}
