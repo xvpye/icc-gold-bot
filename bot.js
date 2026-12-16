@@ -121,17 +121,28 @@ function statusLine(st, lastClose) {
     const st = result.state;
     const lastClose = h1[h1.length - 1][4];
 
+    // filters that held up in the 3-year backtest: trade with the daily trend, entry during London/NY hours
+    const F = D.makeFilters(h1, Math.floor(Date.now() / 1000));
+    const trendTxt = (dir, t) => { const tr = F.trendAt(t); return tr === 0 ? 'unknown' : tr === dir ? 'agrees ✅' : 'against ❌'; };
+
     // trade log: everything in the data window, plus the forward test since the bot started
-    const all = D.tradesFromRun(result, RR);
+    const all = D.tradesFromRun(result, RR).map((t) => Object.assign(t, { filters: F.check(t) }));
     const forward = all.filter((t) => t.time >= state.startedAt);
     const fwdScore = D.score(forward);
+    const fwdFiltered = D.score(forward.filter((t) => t.filters.pass));
 
     // new events -> alerts
     const lastSent = prev ? prev.lastEventTime || 0 : null;
     const fresh = lastSent === null ? [] : result.events.filter((e) => e.time > lastSent && e.type !== 'FILTERED');
     for (const ev of fresh) {
       const d = ICC.describe(ev, SYMBOL);
-      const extra = ev.type === 'TARGET_HIT' || ev.type === 'STOPPED' ? `\n${scoreLine(fwdScore)}` : '';
+      let extra = '';
+      if (ev.type === 'INDICATION' || ev.type === 'ZONE') extra = `\nDaily trend ${trendTxt(ev.bias, ev.time)}`;
+      if (ev.type === 'TRIGGER') {
+        const c = F.check(ev.trade);
+        extra = `\nDaily trend ${c.trend ? 'agrees ✅' : 'against ❌'} | London/NY hours ${c.session ? '✅' : '❌'}\n${c.pass ? 'PASSES both filters (the version that held up in the 3-year backtest).' : 'Does NOT pass both filters. The backtest says skip or paper trade only.'}`;
+      }
+      if (ev.type === 'TARGET_HIT' || ev.type === 'STOPPED') extra = `\n${scoreLine(fwdScore)}\nFiltered trades only: ${fwdFiltered.trades} trades, ${fwdFiltered.totalR >= 0 ? '+' : ''}${fwdFiltered.totalR}R`;
       await notify(d.title, d.body + extra);
     }
     if (lastSent === null) await notify(`${SYMBOL} ICC bot is running`, statusLine(st, lastClose));
@@ -148,14 +159,16 @@ function statusLine(st, lastClose) {
     // daily check-in, Monday-Friday after CHECKIN_HOUR New York time
     const n = D.ny(nowSec);
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
-      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
+      const dTrend = F.trendAt(nowSec);
+      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${dTrend === 1 ? 'up' : dTrend === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (dTrend === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
     }
 
     writeIfChanged(TRADES_FILE, {
       startedAt: state.startedAt,
       rr: RR,
-      forward: { score: fwdScore, trades: forward },
+      forward: { score: fwdScore, filteredScore: fwdFiltered, trades: forward },
+      dailyTrend: F.trendAt(nowSec),
       window: { score: D.score(all), trades: all.slice(-30), from: h1[0][0] },
     });
     writeIfChanged(DATA_FILE, {

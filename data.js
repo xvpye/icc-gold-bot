@@ -113,4 +113,29 @@ function score(trades) {
   return { trades: closed.length, wins, losses: closed.length - wins, open: trades.length - closed.length, winRate: closed.length ? Math.round((wins / closed.length) * 1000) / 10 : 0, totalR: Math.round(totalR * 100) / 100, lossStreak: streak, maxDrawdownR: Math.round(dd * 100) / 100 };
 }
 
-module.exports = { sleep, ny, group, twelveDataPage, twelveDataHistory, oandaCandles, tradesFromRun, score };
+// ---- The two filters that held up best in the 3-year backtest (see BACKTEST.md)
+function ema(values, n) {
+  const k = 2 / (n + 1);
+  let e = null;
+  return values.map((v, i) => { e = e === null ? v : v * k + e * (1 - k); return i >= n - 1 ? e : null; });
+}
+// Returns { trendAt(t): 1 up / -1 down / 0 unknown, sessionOk(t), check(trade) }
+function makeFilters(h1, nowSec) {
+  const d1 = group(h1, 86400, nowSec);
+  const e = ema(d1.map((b) => b[4]), 50);
+  const trendAt = (t) => {
+    let lo = 0, hi = d1.length - 1, k = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (d1[m][0] + 86400 <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+    if (k < 0 || e[k] == null) return 0;
+    return d1[k][4] > e[k] ? 1 : -1;
+  };
+  const sessionOk = (t) => { const h = ny(t).hour; return h >= 3 && h < 12; }; // London open to NY late morning
+  const check = (trade) => {
+    const trend = trendAt(trade.time) === trade.dir;
+    const session = sessionOk(trade.time);
+    return { trend, session, pass: trend && session };
+  };
+  return { trendAt, sessionOk, check };
+}
+
+module.exports = { sleep, ny, group, twelveDataPage, twelveDataHistory, oandaCandles, tradesFromRun, score, ema, makeFilters };
