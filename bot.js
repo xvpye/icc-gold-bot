@@ -77,6 +77,7 @@ async function twelveData() {
       const h1 = j.values
         .map((v) => [Math.floor(Date.parse(v.datetime.replace(' ', 'T') + 'Z') / 1000), +v.open, +v.high, +v.low, +v.close])
         .filter((b) => b[0] + 3600 <= now) // closed bars only
+        .filter((b) => b[2] > b[3]) // drop empty weekend/holiday bars (no price movement)
         .sort((a, b) => a[0] - b[0]);
       return { h1, h4: to4H(h1, now) };
     }
