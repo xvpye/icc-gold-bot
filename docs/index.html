@@ -14,6 +14,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -100,6 +101,57 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
     <p class="note">Rules: 4H close beyond a confirmed 4H swing (indication) → 1H pullback of at least 50% of the leg (correction) → 1H close beyond the pullback's latest swing (continuation). Stop at the pullback extreme, target 2R. Analysis only, not financial advice.</p>
   </div>
 </section>
+
+<style>
+.score{background:var(--field);padding-block:32px 40px}
+.score h2{font-size:28px;line-height:1.1;margin:0 0 6px;color:var(--ink)}
+.score .lede{margin:0 0 20px;color:var(--ink);opacity:.8;max-width:70ch}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 20px;margin-bottom:22px}
+.tiles b{display:block;font:700 clamp(24px,3.4vw,36px)/1.1 "Space Grotesk",sans-serif;color:var(--ink)}
+.tiles span{font-size:13px;color:var(--ink);opacity:.75}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;color:var(--ink)}
+.tbl th{text-align:left;font-weight:600;font-size:13px;opacity:.75;padding:8px 10px 8px 0;border-bottom:1px solid currentColor}
+.tbl td{padding:9px 10px 9px 0;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.tbl .w{color:var(--up);font-weight:600}.tbl .l{color:var(--down);font-weight:600}
+.bt{margin-top:28px}
+.bt h3{font:700 20px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px;color:var(--ink)}
+</style>
+<section class="score" id="scoreSec" hidden>
+  <div class="wrap">
+    <h2 id="scoreHead">Forward test</h2>
+    <p class="lede" id="scoreLede"></p>
+    <div class="tiles">
+      <div><b id="sTrades" class="num">0</b><span>Closed trades</span></div>
+      <div><b id="sWin" class="num">–</b><span>Win rate</span></div>
+      <div><b id="sR" class="num">0R</b><span>Total result</span></div>
+      <div><b id="sDD" class="num">0R</b><span>Worst drawdown</span></div>
+      <div><b id="sStreak" class="num">0</b><span>Current losing streak</span></div>
+    </div>
+    <div class="scroll">
+      <table class="tbl stack" id="tradeTbl">
+        <thead><tr><th>Entry time (ET)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Result</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="bt" id="btBox" hidden>
+      <h3 id="btHead">Long backtest</h3>
+      <p class="lede" id="btLede"></p>
+      <div class="scroll">
+        <table class="tbl stack" id="btTbl">
+          <thead><tr><th>Version</th><th>Trades</th><th>Win rate</th><th>Avg R</th><th>Total R</th><th>Worst drawdown</th><th>Years profitable</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})
+</script>
+<style>
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;opacity:.7}.stack td:empty{display:none}}
+</style>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
@@ -212,7 +264,42 @@ function summary() {
   }).join('') || '<li><time></time><div>No signals yet.</div></li>';
 }
 
+const sgn = (x) => `${x > 0 ? '+' : ''}${Number(x).toFixed(1)}R`;
+async function loadScore() {
+  try {
+    const r = await fetch(`trades.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const t = await r.json();
+    const fs = t.forward.score;
+    $('scoreSec').hidden = false;
+    const since = nyText(t.startedAt);
+    $('scoreHead').textContent = fs.trades ? `Forward test: ${sgn(fs.totalR)} over ${fs.trades} trades` : 'Forward test: waiting for the first trade';
+    $('scoreLede').textContent = `Every ICC signal the bot has sent since ${since} ET, held to the stop or the ${t.rr}R target. Before costs. Paper results, not financial advice.`;
+    $('sTrades').textContent = fs.trades;
+    $('sWin').textContent = fs.trades ? `${fs.winRate}%` : '–';
+    $('sR').textContent = sgn(fs.totalR);
+    $('sDD').textContent = sgn(fs.maxDrawdownR);
+    $('sStreak').textContent = fs.lossStreak;
+    const rows = (t.forward.trades.length ? t.forward.trades : t.window.trades).slice().reverse();
+    const label = t.forward.trades.length ? '' : ' (before the bot started)';
+    $('tradeTbl').querySelector('tbody').innerHTML = rows.map((x) => {
+      const res = x.result === 'open' ? 'Open' : x.result === 'win' ? `<span class="w">Target +${t.rr}R</span>` : '<span class="l">Stop −1R</span>';
+      return `<tr><td>${esc(nyText(x.time))}${esc(label)}</td><td>${x.dir === -1 ? 'Sell' : 'Buy'}</td><td>${f2(x.entry)}</td><td>${f2(x.stop)}</td><td>${f2(x.target)}</td><td>${res}</td></tr>`;
+    }).join('') || '<tr><td colspan="6">No trades yet.</td></tr>';
+  } catch (e) { /* trade log not written yet */ }
+  try {
+    const r = await fetch(`backtest.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const b = await r.json();
+    $('btBox').hidden = false;
+    $('btHead').textContent = `Long backtest: ${b.from} to ${b.to}`;
+    $('btLede').textContent = `${b.bars1h.toLocaleString()} hourly candles of ${b.symbol}. Includes $${Number(b.cost).toFixed(2)} cost per trade. Filters are only worth using if they help in most years, not just overall.`;
+    $('btTbl').querySelector('tbody').innerHTML = b.variants.map((v) => `<tr><td>${esc(v.name)}</td><td>${v.all.trades}</td><td>${v.all.trades ? v.all.winRate + '%' : '–'}</td><td>${v.all.trades ? (v.all.avgR > 0 ? '+' : '') + v.all.avgR + 'R' : '–'}</td><td>${sgn(v.all.totalR)}</td><td>${sgn(v.all.maxDrawdownR)}</td><td>${v.yearsUp} of ${v.years.length}</td></tr>`).join('');
+  } catch (e) { /* no backtest yet */ }
+}
+
 async function load() {
+  loadScore();
   try {
     const r = await fetch(`data.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
