@@ -21,7 +21,7 @@ const D = require('./data');
     console.log(`page ${page + 1}: ${bars.length} bars from ${new Date(bars[0][0] * 1000).toISOString().slice(0, 16)}`);
     if (bars[0][0] <= from || bars.length < 100) break;
     end = new Date((bars[0][0] - step) * 1000).toISOString().slice(0, 19).replace('T', ' ');
-    await D.sleep(8500);
+    await D.sleep(+(process.env.FETCH_SLEEP_MS || 8500));
   }
   const rows = [...map.values()].filter((b) => b[0] >= from).sort((a, b) => a[0] - b[0]);
   fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
