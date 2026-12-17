@@ -25,6 +25,9 @@ const CFG = {
   tgChat: env('TELEGRAM_CHAT_ID'),
   sendTest: env('SEND_TEST', 'false') === 'true',
   checkinHour: +env('CHECKIN_HOUR', '8'), // New York hour for the daily check-in (Mon-Fri)
+  // Telegram voice call on BUY/SELL triggers, through CallMeBot (send /start to @CallMeBot_txtbot first)
+  callUser: env('TELEGRAM_CALL_USER'), // your Telegram @username
+  callOnlyFiltered: env('CALL_ONLY_FILTERED', 'false') === 'true',
 };
 const SYMBOL = CFG.instrument.replace('_', '');
 const ROOT = __dirname;
@@ -65,6 +68,20 @@ async function notify(title, body) {
   }
   if (!sent.length) console.log('No notification channel set (NTFY_TOPIC or TELEGRAM_*).');
   console.log(`notify: ${title} | ${body} -> ${sent.join(', ')}`);
+}
+
+// Rings your Telegram and reads the message out loud (CallMeBot free API).
+async function call(text) {
+  if (!CFG.callUser) return;
+  const user = CFG.callUser.startsWith('@') || CFG.callUser.startsWith('+') ? CFG.callUser : '@' + CFG.callUser;
+  const q = new URLSearchParams({ user, text, lang: 'en-US-Standard-B', rpt: '2', cc: 'missed' });
+  try {
+    const r = await fetch(`https://api.callmebot.com/start.php?${q}`);
+    const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    console.log(`call ${r.status}: ${t.slice(0, 200)}`);
+  } catch (e) {
+    console.log('call failed:', e.message);
+  }
 }
 
 // If only the bot token is set, find the chat of whoever messaged the bot (send it /start once).
@@ -113,7 +130,10 @@ function statusLine(st, lastClose) {
   if (!process.env.TELEGRAM_CHAT_ID && CFG.tgChat) state.tgChat = CFG.tgChat;
 
   try {
-    if (CFG.sendTest) await notify(`${SYMBOL} ICC bot: test`, 'If you can read this, alerts reach your phone.');
+    if (CFG.sendTest) {
+      await notify(`${SYMBOL} ICC bot: test`, 'If you can read this, alerts reach your phone.');
+      await call('This is your gold bot. Test call. Calls are working.');
+    }
 
     const { h4, h1, source } = await getBars();
     if (h1.length < 300 || h4.length < 50) throw new Error(`Not enough price history (${h1.length} 1H / ${h4.length} 4H bars).`);
@@ -144,6 +164,12 @@ function statusLine(st, lastClose) {
       }
       if (ev.type === 'TARGET_HIT' || ev.type === 'STOPPED') extra = `\n${scoreLine(fwdScore)}\nFiltered trades only: ${fwdFiltered.trades} trades, ${fwdFiltered.totalR >= 0 ? '+' : ''}${fwdFiltered.totalR}R`;
       await notify(d.title, d.body + extra);
+      if (ev.type === 'TRIGGER') {
+        const t = ev.trade, c = F.check(t);
+        if (!CFG.callOnlyFiltered || c.pass) {
+          await call(`Gold ${t.dir === -1 ? 'sell' : 'buy'} signal now. Entry ${Math.round(t.entry)}. Stop ${Math.round(t.stop)}. Target ${Math.round(t.target)}. ${c.pass ? 'It passes both filters.' : 'It does not pass the filters.'} Check Telegram.`);
+        }
+      }
     }
     if (lastSent === null) await notify(`${SYMBOL} ICC bot is running`, statusLine(st, lastClose));
     if (result.events.length) state.lastEventTime = Math.max(result.events[result.events.length - 1].time, lastSent || 0);
