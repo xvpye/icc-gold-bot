@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gold ICC chart</title>
-<meta name="claude:search" content="A live gold (XAUUSD) candlestick chart that marks an ICC trading setup: the higher-timeframe indication, the 50% correction zone, the invalidation level and any entry, stop and 2R target. Switch between 1-hour and 4-hour candles and read the current status and recent signals underneath. Similar to a TradingView chart with a custom indicator.">
+<meta name="claude:search" content="A live gold (XAUUSD) candlestick chart that marks an ICC trading setup: the 1-hour indication level, the pullback trigger, the invalidation level and any entry, stop and 3R target. Switch between 1-hour and 4-hour candles and read the current status and recent signals underneath. Similar to a TradingView chart with a custom indicator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -37,7 +37,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
     </div>
     <div class="figs">
       <div class="fig"><b id="fPrice" class="num">–</b><span>Last 1H close</span></div>
-      <div class="fig"><b id="fZone" class="num">–</b><span>50% correction zone</span></div>
+      <div class="fig"><b id="fZone" class="num">–</b><span>Broken 1H level</span></div>
       <div class="fig"><b id="fInv" class="num">–</b><span>Invalidation (leg start)</span></div>
       <div class="fig"><b id="fExt" class="num">–</b><span>Indication extreme</span></div>
     </div>
@@ -65,7 +65,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
   </div>
   <div id="chart" aria-label="Gold candlestick chart with ICC levels"></div>
   <div class="wrap legend">
-    <span><i style="background:var(--zone)"></i>50% zone</span>
+    <span><i style="background:var(--zone)"></i>1H level / trigger</span>
     <span><i style="background:var(--inv)"></i>Invalidation</span>
     <span><i style="background:var(--ext)"></i>Indication extreme</span>
     <span><i style="background:var(--up)"></i>Entry / target</span>
@@ -98,7 +98,7 @@ h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
   <div>
     <h2>Recent signals</h2>
     <ul class="ev" id="events"></ul>
-    <p class="note">Rules: 4H close beyond a confirmed 4H swing (indication) → 1H pullback of at least 50% of the leg (correction) → 1H close beyond the pullback's latest swing (continuation). Stop at the pullback extreme, target 2R. Analysis only, not financial advice.</p>
+    <p class="note">Rules (Sci's course, made mechanical): 1H close beyond a confirmed 1H swing (indication) → pullback of any depth, watched on 15m (correction) → 15m close back through the pullback's latest swing while price is beyond the broken 1H level (continuation). Filters: daily trend must agree, entries 3 AM–noon ET. Stop beyond the pullback extreme, target 3R. Analysis only, not financial advice.</p>
   </div>
 </section>
 
@@ -201,7 +201,7 @@ function draw() {
   const st = data.state;
   const line = (price, color, title, style) => price != null && series.createPriceLine({ price, color, lineWidth: 2, lineStyle: style ?? 0, axisLabelVisible: true, title });
   if (st.bias !== 0) {
-    line(st.zoneLevel, css('--zone'), '50% zone', 2);
+    line(st.zoneLevel, css('--zone'), '1H level', 2);
     line(st.leg, css('--inv'), 'Invalidation', 0);
     line(st.ext, css('--ext'), 'Extreme', 0);
     if (st.zoneReached && st.triggerLevel != null) line(st.triggerLevel, css('--zone'), 'Trigger', 1);
@@ -209,7 +209,7 @@ function draw() {
   if (st.openTrade) {
     line(st.openTrade.entry, css('--ink'), 'Entry', 0);
     line(st.openTrade.stop, css('--inv'), 'Stop', 1);
-    line(st.openTrade.target, css('--up'), '2R target', 1);
+    line(st.openTrade.target, css('--up'), '3R target', 1);
   }
   const step = (tf === 60 ? 3600 : 14400);
   const first = (tf === 60 ? data.h1 : data.h4)[0][0];
@@ -236,28 +236,28 @@ function summary() {
   $('asof').textContent = `${data.symbol} · ${data.source} · data to ${nyText(data.asOf)} ET`;
 
   let head, sub;
-  if (!side) { head = 'No active setup — waiting for a 4H indication'; sub = 'A 4H close beyond a confirmed 4H swing high or low starts the next setup.'; }
-  else if (st.openTrade) { head = `${side === 'sell' ? 'Sell' : 'Buy'} trade live from ${f2(st.openTrade.entry)}`; sub = `Stop ${f2(st.openTrade.stop)}, 2R target ${f2(st.openTrade.target)}.`; }
-  else if (st.zoneReached) { head = `Gold is in the ${side} zone — waiting for the 1H trigger`; sub = st.triggerLevel != null ? `Entry on a 1H close ${side === 'sell' ? 'below' : 'above'} ${f2(st.triggerLevel)}.` : 'Waiting for the pullback to form a 1H swing.'; }
-  else { head = `4H ${side} setup — waiting for the pullback to ${f2(st.zoneLevel)}`; sub = `Last close ${f2(data.lastClose)}. Invalid on a 1H close ${side === 'sell' ? 'above' : 'below'} ${f2(st.leg)}.`; }
+  if (!side) { head = 'No active setup — waiting for a 1H indication'; sub = 'A 1H close beyond a confirmed 1H swing high or low starts the next setup.'; }
+  else if (st.openTrade) { head = `${side === 'sell' ? 'Sell' : 'Buy'} trade live from ${f2(st.openTrade.entry)}`; sub = `Stop ${f2(st.openTrade.stop)}, 3R target ${f2(st.openTrade.target)}.`; }
+  else if (st.zoneReached) { head = `${side === 'sell' ? 'Sell' : 'Buy'} setup pulling back — watching the 15m for the trigger`; sub = st.triggerLevel != null ? `Entry on a 15m close ${side === 'sell' ? 'below' : 'above'} ${f2(st.triggerLevel)} while ${side === 'sell' ? 'below' : 'above'} ${f2(st.zoneLevel)}.` : 'Waiting for the pullback to form a 15m swing.'; }
+  else { head = `1H ${side} setup — waiting for the pullback to start`; sub = `Last close ${f2(data.lastClose)}. Invalid on a 1H close ${side === 'sell' ? 'above' : 'below'} ${f2(st.leg)}.`; }
   $('headline').textContent = head;
   $('sub').textContent = sub;
 
   const steps = [
-    { b: '4H indication', s: side ? `4H closed beyond a swing. Leg ${f2(st.leg)} → ${f2(st.ext)}.` : 'Waiting for a 4H close beyond a confirmed swing.', done: !!side },
-    { b: '1H correction to 50%', s: side ? `Pullback must reach ${f2(st.zoneLevel)}.` : '—', done: !!side && st.zoneReached },
-    { b: '1H continuation trigger', s: st.zoneReached ? (st.triggerLevel != null ? `1H close ${side === 'sell' ? 'below' : 'above'} ${f2(st.triggerLevel)}.` : 'Waiting for a 1H swing.') : 'After the zone is reached.', done: !!st.openTrade || st.armed },
-    { b: 'Manage the trade', s: st.openTrade ? `Stop ${f2(st.openTrade.stop)} · target ${f2(st.openTrade.target)}.` : 'Stop at the pullback extreme, target 2R.', done: false },
+    { b: '1H indication', s: side ? `1H closed beyond ${f2(st.zoneLevel)}. Leg ${f2(st.leg)} → ${f2(st.ext)}.` : 'Waiting for a 1H close beyond a confirmed swing.', done: !!side },
+    { b: 'Correction (15m)', s: side ? (st.zoneReached ? `Pullback running, extreme ${f2(st.corrExt)}.` : 'Waiting for the pullback to start.') : '—', done: !!side && st.zoneReached },
+    { b: 'Continuation (15m trigger)', s: st.zoneReached ? (st.triggerLevel != null ? `15m close ${side === 'sell' ? 'below' : 'above'} ${f2(st.triggerLevel)} and ${side === 'sell' ? 'below' : 'above'} ${f2(st.zoneLevel)}.` : 'Waiting for a 15m swing.') : 'After the pullback starts.', done: !!st.openTrade },
+    { b: 'Manage the trade', s: st.openTrade ? `Stop ${f2(st.openTrade.stop)} · target ${f2(st.openTrade.target)}.` : 'Stop beyond the pullback extreme, target 3R.', done: false },
   ];
   const nowIdx = steps.findIndex((x) => !x.done);
   $('steps').innerHTML = steps.map((x, i) => `<li class="${x.done ? 'done' : i === nowIdx ? 'now' : ''}"><i class="dot"></i><div><b>${esc(x.b)}</b><span>${esc(x.s)}</span></div></li>`).join('');
 
-  const label = { INDICATION: 'New 4H indication', ZONE: 'Reached 50% zone', TRIGGER: 'Entry trigger', TARGET_HIT: '2R target hit', STOPPED: 'Stop hit', INVALIDATED: 'Setup invalidated' };
+  const label = { INDICATION: 'New 1H indication', ZONE: 'Pullback started', TRIGGER: 'Entry trigger', TARGET_HIT: '3R target hit', STOPPED: 'Stop hit', INVALIDATED: 'Setup invalidated' };
   $('events').innerHTML = data.events.slice(-8).reverse().map((e) => {
     const sideTxt = e.bias === -1 ? '<b class="s">Sell</b>' : e.bias === 1 ? '<b class="b">Buy</b>' : '';
     let detail = '';
     if (e.type === 'TRIGGER' && e.trade) detail = ` · entry ${f2(e.trade.entry)}, stop ${f2(e.trade.stop)}, target ${f2(e.trade.target)}`;
-    else if (e.type === 'INDICATION') detail = ` · zone ${f2(e.zoneLevel)}`;
+    else if (e.type === 'INDICATION') detail = ` · level ${f2(e.zoneLevel)}`;
     else if (e.type === 'ZONE') detail = ` · ${f2(e.zoneLevel)}`;
     else if (e.type === 'INVALIDATED') detail = ` · closed ${f2(e.close)}`;
     return `<li><time>${esc(nyText(e.time))}</time><div>${sideTxt} ${esc(label[e.type] || e.type)}${esc(detail)}</div></li>`;
