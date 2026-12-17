@@ -78,13 +78,16 @@ async function notify(title, body) {
 // Rings your real phone and reads the message out loud twice (Twilio).
 async function phoneCall(text) {
   if (!(CFG.twSid && CFG.twToken && CFG.twFrom && CFG.callTo)) return;
-  const esc = (s) => s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
-  const twiml = `<Response><Pause length="1"/><Say voice="Polly.Matthew" loop="2">${esc(text)}</Say></Response>`;
+  // Trial accounts only accept To/From/Url, so the spoken message comes from Twilio's own "message" twimlet.
+  const say = new URLSearchParams();
+  say.append('Message[0]', text);
+  say.append('Message[1]', 'Again. ' + text);
+  const url = `https://twimlets.com/message?${say}`;
   try {
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${CFG.twSid}/Calls.json`, {
       method: 'POST',
       headers: { Authorization: 'Basic ' + Buffer.from(`${CFG.twSid}:${CFG.twToken}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ To: CFG.callTo, From: CFG.twFrom, Twiml: twiml }),
+      body: new URLSearchParams({ To: CFG.callTo, From: CFG.twFrom, Url: url }),
     });
     const j = await r.json().catch(() => ({}));
     console.log(`twilio call ${r.status}${j.message ? ': ' + j.message : ''}${j.status ? ' (' + j.status + ')' : ''}`);
