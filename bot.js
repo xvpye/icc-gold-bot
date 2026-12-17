@@ -75,12 +75,19 @@ async function call(text) {
   if (!CFG.callUser) return;
   const user = CFG.callUser.startsWith('@') || CFG.callUser.startsWith('+') ? CFG.callUser : '@' + CFG.callUser;
   const q = new URLSearchParams({ user, text, lang: 'en-US-Standard-B', rpt: '2', cc: 'missed' });
-  try {
-    const r = await fetch(`https://api.callmebot.com/start.php?${q}`);
-    const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    console.log(`call ${r.status}: ${t.slice(0, 200)}`);
-  } catch (e) {
-    console.log('call failed:', e.message);
+  // the free service often answers "FLOOD - too many users"; it also refuses two calls within 65s, so wait 70s between tries
+  for (let i = 1; i <= 3; i++) {
+    try {
+      const r = await fetch(`https://api.callmebot.com/start.php?${q}`);
+      const t = (await r.text()).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const err = (t.match(/(Error:[^.]*|ERROR:[^.]*|not authorized|not received)/i) || [])[0];
+      console.log(`call try ${i}: ${err || 'OK'}`);
+      if (!err) return;
+      if (/not authorized|not received/i.test(err)) return; // retrying won't help
+    } catch (e) {
+      console.log(`call try ${i} failed:`, e.message);
+    }
+    if (i < 3) await new Promise((res) => setTimeout(res, 70000));
   }
 }
 
