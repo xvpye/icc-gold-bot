@@ -42,7 +42,8 @@ const CFG = {
 };
 const SYMBOL = CFG.instrument.replace('_', '');
 const S = require('./sci');
-const A = require('./asian.js'); // second strategy: Asian-range breakout into London
+const A = require('./asian.js');
+const { clean } = require('./clean.js'); // second strategy: Asian-range breakout into London
 // Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
 // 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
 const SCI_OPT = { n1h: 3, n4h: 2, n15: 2, align4h: false, dailyTrend: true, session: [180, 720], tpMode: 3, minRR: 1, live: true };
@@ -61,8 +62,9 @@ async function getBars() {
     return { h4, h1, source: 'OANDA' };
   }
   if (!CFG.tdKey) throw new Error('Missing TWELVEDATA_API_KEY secret.');
-  const h1 = (await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 2500)).filter((b) => b[0] + 3600 <= now);
-  const m15 = (await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 5000, null, '15min')).filter((b) => b[0] + 900 <= now);
+  // drop the flat "bars" the feed publishes while gold is closed (Fri 5 PM - Sun 6 PM ET): not tradable, they fake signals
+  const h1 = clean((await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 2500)).filter((b) => b[0] + 3600 <= now));
+  const m15 = clean((await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 5000, null, '15min')).filter((b) => b[0] + 900 <= now));
   return { h1, m15, h4: D.group(h1, 14400, now), source: 'Twelve Data' };
 }
 
