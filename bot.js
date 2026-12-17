@@ -42,6 +42,7 @@ const CFG = {
 };
 const SYMBOL = CFG.instrument.replace('_', '');
 const S = require('./sci');
+const A = require('./asian.js'); // second strategy: Asian-range breakout into London
 // Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
 // 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
 const SCI_OPT = { n1h: 3, n4h: 2, n15: 2, align4h: false, dailyTrend: true, session: [180, 720], tpMode: 3, minRR: 1, live: true };
@@ -175,27 +176,32 @@ const nearNews = (events, t) => (CFG.newsMins > 0 ? events.filter((e) => Math.ab
 const etTime = (t) => new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 // How big to trade so that hitting the stop loses exactly the planned amount. Gold: 1 standard lot = 100 oz, 0.01 lot = 1 oz.
-function sizing(entry, stop) {
+function sizing(entry, stop, rr = 3, fit = false) {
   const perOz = Math.abs(entry - stop);
   if (!(perOz > 0)) return '';
   if (CFG.sizeMode === 'kalshi') {
     const acct = CFG.accountSize > 0 ? CFG.accountSize : 200;
     const riskUsd = acct * CFG.riskPct / 100;
-    const oz = Math.floor((riskUsd / perOz) * 1000) / 1000; // Kalshi GOLDPERP trades in 0.001 oz steps; round down
+    let oz = Math.floor((riskUsd / perOz) * 1000) / 1000; // Kalshi GOLDPERP trades in 0.001 oz steps; round down
+    let shrunk = '';
+    if (fit && (oz * entry) / acct > CFG.maxLev - 1) { // too big for the leverage cap: shrink to fit instead of skipping
+      oz = Math.floor(((acct * (CFG.maxLev - 1)) / entry) * 1000) / 1000;
+      shrunk = `\nℹ️ Full ${CFG.riskPct}% size needs more than ${CFG.maxLev}x, so this is shrunk to fit: you risk $${(oz * perOz).toFixed(2)} instead of $${riskUsd.toFixed(2)}.`;
+    }
     if (oz < 0.001) return `\nKalshi GOLDPERP: stop too wide for a $${riskUsd.toFixed(2)} risk. SKIP.`;
     const notional = oz * entry;
     const need = notional / acct; // leverage needed just to hold the position with the whole account as margin
     const lev = Math.max(1, Math.min(CFG.maxLev, Math.ceil(need) + 1)); // one step of headroom
     const margin = notional / lev;
     const moveToWipe = (margin / oz); // $/oz move that would eat the posted margin (liquidation comes a bit before this)
-    const warn = need > CFG.maxLev ? `\n⚠️ Needs ${need.toFixed(1)}x, above your ${CFG.maxLev}x cap: SKIP this one.` : '';
-    return `\nKalshi GOLDPERP order (${CFG.riskPct}% of $${acct} = $${riskUsd.toFixed(2)} risk):\n• ${entry > stop ? 'BUY / long' : 'SELL / short'} ${oz.toFixed(3)} oz (≈ $${notional.toFixed(0)} of gold)\n• Leverage: ${lev}x → about $${margin.toFixed(0)} margin\n• Stop-loss ${f2(stop)} (−$${(oz * perOz).toFixed(2)}), take-profit at the target (+$${(oz * perOz * 3).toFixed(2)})\n• Liquidation is about $${moveToWipe.toFixed(0)}/oz away vs your $${perOz.toFixed(0)}/oz stop, so the stop hits first${warn}`;
+    const warn = shrunk || (need > CFG.maxLev ? `\n⚠️ Needs ${need.toFixed(1)}x, above your ${CFG.maxLev}x cap: SKIP this one.` : '');
+    return `\nKalshi GOLDPERP order (${CFG.riskPct}% of $${acct} = $${riskUsd.toFixed(2)} risk):\n• ${entry > stop ? 'BUY / long' : 'SELL / short'} ${oz.toFixed(3)} oz (≈ $${notional.toFixed(0)} of gold)\n• Leverage: ${lev}x → about $${margin.toFixed(0)} margin\n• Stop-loss ${f2(stop)} (−$${(oz * perOz).toFixed(2)}), take-profit at the target (+$${(oz * perOz * rr).toFixed(2)})\n• Liquidation is about $${moveToWipe.toFixed(0)}/oz away vs your $${perOz.toFixed(0)}/oz stop, so the stop hits first${warn}`;
   }
   const riskUsd = CFG.accountSize > 0 ? CFG.accountSize * CFG.riskPct / 100 : 100;
   const oz = riskUsd / perOz;
   const lots = Math.floor(oz) / 100; // round DOWN so you never risk more than planned
   const head = CFG.accountSize > 0 ? `Size for ${CFG.riskPct}% of $${CFG.accountSize.toLocaleString('en-US')} = $${riskUsd.toFixed(0)} risk` : 'Size per $100 risked (set ACCOUNT_SIZE to get your exact size)';
-  return `\n${head}:\n• ${oz.toFixed(2)} oz → ${lots >= 0.01 ? `${lots.toFixed(2)} lots (risks $${(lots * 100 * perOz).toFixed(0)} at that size)` : 'smaller than 0.01 lot: SKIP or risk more'}\n• Stop is $${perOz.toFixed(2)}/oz away; target $${(3 * perOz).toFixed(2)}/oz (≈ $${(riskUsd * 3).toFixed(0)} win)`;
+  return `\n${head}:\n• ${oz.toFixed(2)} oz → ${lots >= 0.01 ? `${lots.toFixed(2)} lots (risks $${(lots * 100 * perOz).toFixed(0)} at that size)` : 'smaller than 0.01 lot: SKIP or risk more'}\n• Stop is $${perOz.toFixed(2)}/oz away; target $${(rr * perOz).toFixed(2)}/oz (≈ $${(riskUsd * rr).toFixed(0)} win)`;
 }
 
 function statusLine(st, lastClose) {
@@ -273,6 +279,31 @@ function statusLine(st, lastClose) {
     state.sciLast = Math.max(lastSent, ...sci.events.map((e) => e.time), 0);
     state.lastEventTime = state.sciLast;
 
+    // ---- Strategy 2: Asian range (7 PM-2 AM ET) breakout, 2 AM-noon, with the daily trend, stop = range middle, 1R ----
+    const asia = A.run(m15, { dailySource: h1 });
+    const at = asia.today || {};
+    if (!state.asianStartedAt) state.asianStartedAt = nowSec;
+    const asiaScore = D.score(asia.trades.filter((x) => x.t >= state.asianStartedAt).map((x) => ({ result: x.R > 0 ? 'win' : 'loss', R: Math.round(x.R * 100) / 100 })));
+    const asiaLine = (sc) => (sc.trades ? `Asian-range forward test: ${sc.trades} trades, ${sc.wins}W ${sc.losses}L, ${sc.totalR >= 0 ? '+' : ''}${sc.totalR}R` : 'Asian-range forward test: no closed trades yet');
+    const asiaStatus = () => (at.hi != null ? `Asian range ${f2(at.lo)}–${f2(at.hi)} (middle ${f2(at.mid)}), daily trend ${at.trend === 1 ? 'up → buys only' : at.trend === -1 ? 'down → sells only' : 'unknown'}: ${at.status}.` : `Asian range: ${at.status || 'n/a'}.`);
+    const firstAsia = state.asianLast == null;
+    const aLast = firstAsia ? Math.max(0, ...asia.events.map((e) => e.time)) : state.asianLast;
+    for (const e of asia.events.filter((x) => x.time > aLast)) {
+      const side = e.dir === -1 ? 'SELL' : 'BUY';
+      if (e.type === 'ENTRY' && nearNews(news, e.time).length) {
+        const n2 = nearNews(news, e.time);
+        await notify(`⚠️ ${SYMBOL} Asian-range ${side} SKIPPED (news)`, `Breakout at ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${n2.map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nNo trade, no call.`);
+      } else if (e.type === 'ENTRY') {
+        await notify(`🌏 ${SYMBOL} ASIAN-RANGE ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (middle of the range, risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (1R)\nIf neither hits, close at 12:00 noon ET.${sizing(e.entry, e.stop, 1, true)}\nWhy: 15m close ${e.dir === 1 ? 'above' : 'below'} the 7 PM-2 AM range (${f2(e.lo)}–${f2(e.hi)}), daily trend agrees.\nNot financial advice.`);
+        await call(`Gold Asian range ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Close by noon. Check Telegram.`);
+      } else if (e.type !== 'AGAINST') {
+        const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'STOP' ? 'stopped out ❌' : 'noon close ⏰ (close it now)';
+        await notify(`${SYMBOL} Asian-range ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${asiaLine(asiaScore)}`);
+      }
+    }
+    if (firstAsia) await notify(`${SYMBOL} bot: Asian-range strategy added`, `Second signal type, with calls. Range 7 PM-2 AM ET; trades a 15m close outside it from 2 AM to noon, daily trend only; stop at the range middle, target 1R, out by noon.\n${asiaStatus()}`);
+    state.asianLast = Math.max(aLast, ...asia.events.map((e) => e.time), 0);
+
     // recovered after an error
     if (state.lastError) {
       await notify(`${SYMBOL} ICC bot is working again`, statusLine(st, lastClose));
@@ -283,7 +314,7 @@ function statusLine(st, lastClose) {
     // daily check-in, Monday-Friday after CHECKIN_HOUR New York time
     const n = D.ny(nowSec);
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
-      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
+      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\n${asiaStatus()}\n${asiaLine(asiaScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
     }
 
@@ -295,7 +326,7 @@ function statusLine(st, lastClose) {
       const riskUsd = (CFG.accountSize > 0 ? CFG.accountSize : 200) * CFG.riskPct / 100;
       const upcoming = news.filter((e) => e.t > nowSec && e.t < nowSec + 7 * 86400).slice(0, 8);
       const lines = wk.map((t) => `• ${etTime(t.time)} ${t.dir === -1 ? 'SELL' : 'BUY'} ${f2(t.entry)} → ${t.result === 'win' ? 'target' : 'stop'} (${t.R >= 0 ? '+' : ''}${t.R}R)`).join('\n');
-      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
+      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\n${asiaLine(asiaScore)} (Asian-range backtest: ~10 trades/month, ~58% wins, ~+0.11R per trade)\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
       state.lastWeekly = n.date;
     }
 
@@ -316,7 +347,7 @@ function statusLine(st, lastClose) {
       swings: [],
       h4: h4.slice(-200), h1: h1.slice(-500),
     });
-    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. State:`, JSON.stringify(st));
+    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. ${asiaStatus()} State:`, JSON.stringify(st));
   } catch (err) {
     console.error(err);
     const msg = String(err.message || err).slice(0, 300);
