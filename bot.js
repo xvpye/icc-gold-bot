@@ -35,11 +35,15 @@ const CFG = {
   callTo: env('CALL_TO'), // your cell, like +17035551234
 };
 const SYMBOL = CFG.instrument.replace('_', '');
+const S = require('./sci');
+// Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
+// 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
+const SCI_OPT = { n1h: 3, n4h: 2, n15: 2, align4h: false, dailyTrend: true, session: [180, 720], tpMode: 3, minRR: 1, live: true };
 const ROOT = __dirname;
 const STATE_FILE = path.join(ROOT, 'state.json');
 const DATA_FILE = path.join(ROOT, 'docs', 'data.json');
 const TRADES_FILE = path.join(ROOT, 'docs', 'trades.json');
-const RR = ICC.DEFAULTS.rr;
+const RR = 3;
 const f2 = (x) => (x == null ? '-' : Number(x).toFixed(2));
 
 async function getBars() {
@@ -51,7 +55,8 @@ async function getBars() {
   }
   if (!CFG.tdKey) throw new Error('Missing TWELVEDATA_API_KEY secret.');
   const h1 = (await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 2500)).filter((b) => b[0] + 3600 <= now);
-  return { h1, h4: D.group(h1, 14400, now), source: 'Twelve Data' };
+  const m15 = (await D.twelveDataPage(CFG.tdKey, CFG.tdSymbol, 5000, null, '15min')).filter((b) => b[0] + 900 <= now);
+  return { h1, m15, h4: D.group(h1, 14400, now), source: 'Twelve Data' };
 }
 
 async function notify(title, body) {
@@ -150,10 +155,11 @@ function statusLine(st, lastClose) {
     const t = st.openTrade;
     return `${t.dir === -1 ? 'SELL' : 'BUY'} trade open from ${f2(t.entry)}: stop ${f2(t.stop)}, target ${f2(t.target)}. Last close ${f2(lastClose)}.`;
   }
-  if (st.bias === 0) return `No active 4H setup. Last close ${f2(lastClose)}.`;
+  if (st.bias === 0) return `No active 1H setup. Last close ${f2(lastClose)}.`;
   const side = st.bias === -1 ? 'SELL' : 'BUY';
-  if (st.zoneReached) return `${side} setup in the 50% zone, waiting for the 1H trigger${st.triggerLevel != null ? ` (close ${st.bias === -1 ? 'below' : 'above'} ${f2(st.triggerLevel)})` : ''}. Last close ${f2(lastClose)}.`;
-  return `${side} setup waiting for the pullback to ${f2(st.zoneLevel)}. Invalid beyond ${f2(st.leg)}. Last close ${f2(lastClose)}.`;
+  const beyond = st.bias === -1 ? 'below' : 'above';
+  if (st.zoneReached) return `${side} setup pulling back. Entry on a 15m close ${beyond} ${st.triggerLevel != null ? f2(st.triggerLevel) : '(waiting for a 15m swing)'} while ${beyond} ${f2(st.zoneLevel)}. Invalid beyond ${f2(st.leg)}. Last close ${f2(lastClose)}.`;
+  return `${side} setup: 1H broke ${f2(st.zoneLevel)}. Waiting for the pullback. Invalid beyond ${f2(st.leg)}. Last close ${f2(lastClose)}.`;
 }
 
 (async () => {
@@ -169,45 +175,51 @@ function statusLine(st, lastClose) {
       await call('This is your gold bot. Test call. Calls are working.');
     }
 
-    const { h4, h1, source } = await getBars();
-    if (h1.length < 300 || h4.length < 50) throw new Error(`Not enough price history (${h1.length} 1H / ${h4.length} 4H bars).`);
-    const result = ICC.run(h4, h1);
-    const st = result.state;
-    const lastClose = h1[h1.length - 1][4];
+    const { h4, h1, m15, source } = await getBars();
+    if (h1.length < 300 || m15.length < 1000) throw new Error(`Not enough price history (${h1.length} 1H / ${m15.length} 15m bars).`);
+    const sci = S.run(m15, Object.assign({}, SCI_OPT, { dailySource: h1 }));
+    const ss = sci.state;
+    const lastClose = m15[m15.length - 1][4];
+    // shape the state for the chart page
+    const st = {
+      bias: ss.pos ? ss.pos.dir : ss.setup ? ss.setup.dir : 0,
+      leg: ss.setup ? ss.setup.legStart : null,
+      ext: ss.setup ? ss.setup.ext : ss.pos ? ss.pos.ext : null,
+      zoneLevel: ss.setup ? ss.setup.level : ss.pos ? ss.pos.level : null,
+      zoneReached: !!(ss.setup && ss.setup.corr),
+      corrExt: ss.setup && ss.setup.corr ? ss.setup.corr.ext : null,
+      triggerLevel: ss.setup && ss.setup.corr ? ss.setup.corr.trigger : null,
+      dailyTrend: ss.dirD, trend4h: ss.dir4,
+      openTrade: ss.pos ? { dir: ss.pos.dir, entry: ss.pos.entry, stop: ss.pos.stop, target: ss.pos.tp, risk: ss.pos.risk, time: ss.pos.t } : null,
+    };
 
-    // filters that held up in the 3-year backtest: trade with the daily trend, entry during London/NY hours
-    const F = D.makeFilters(h1, Math.floor(Date.now() / 1000));
-    const trendTxt = (dir, t) => { const tr = F.trendAt(t); return tr === 0 ? 'unknown' : tr === dir ? 'agrees ✅' : 'against ❌'; };
-
-    // trade log: everything in the data window, plus the forward test since the bot started
-    const all = D.tradesFromRun(result, RR).map((t) => Object.assign(t, { filters: F.check(t) }));
-    const forward = all.filter((t) => t.time >= state.startedAt);
+    // trade log in the chart's format
+    const toRow = (x) => ({ time: x.t, dir: x.dir, entry: x.entry, stop: x.stop, target: x.tp, risk: x.risk, exitTime: x.exitT, result: x.R > 0 ? 'win' : 'loss', R: Math.round(x.R * 100) / 100, filters: { trend: true, session: true, pass: true } });
+    const all = sci.map(toRow);
+    if (st.openTrade) all.push({ time: st.openTrade.time, dir: st.openTrade.dir, entry: st.openTrade.entry, stop: st.openTrade.stop, target: st.openTrade.target, risk: st.openTrade.risk, exitTime: null, result: 'open', R: 0, filters: { trend: true, session: true, pass: true } });
+    if (!state.sciStartedAt) state.sciStartedAt = nowSec;
+    const forward = all.filter((t) => t.time >= state.sciStartedAt);
     const fwdScore = D.score(forward);
-    const fwdFiltered = D.score(forward.filter((t) => t.filters.pass));
 
-    // new events -> alerts
-    const lastSent = prev ? prev.lastEventTime || 0 : null;
-    const fresh = lastSent === null ? [] : result.events.filter((e) => e.time > lastSent && e.type !== 'FILTERED');
-    for (const ev of fresh) {
-      const d = ICC.describe(ev, SYMBOL);
-      let extra = '';
-      if (ev.type === 'INDICATION' || ev.type === 'ZONE') extra = `\nDaily trend ${trendTxt(ev.bias, ev.time)}`;
-      if (ev.type === 'TRIGGER') {
-        const c = F.check(ev.trade);
-        extra = `\nDaily trend ${c.trend ? 'agrees ✅' : 'against ❌'} | London/NY hours ${c.session ? '✅' : '❌'}\n${c.pass ? 'PASSES both filters (the version that held up in the 3-year backtest).' : 'Does NOT pass both filters. The backtest says skip or paper trade only.'}`;
-      }
-      if (ev.type === 'TARGET_HIT' || ev.type === 'STOPPED') extra = `\n${scoreLine(fwdScore)}\nFiltered trades only: ${fwdFiltered.trades} trades, ${fwdFiltered.totalR >= 0 ? '+' : ''}${fwdFiltered.totalR}R`;
-      await notify(d.title, d.body + extra);
-      if (ev.type === 'TRIGGER') {
-        const t = ev.trade, c = F.check(t);
-        if (!CFG.callOnlyFiltered || c.pass) {
-          await call(`Gold ${t.dir === -1 ? 'sell' : 'buy'} signal now. Entry ${Math.round(t.entry)}. Stop ${Math.round(t.stop)}. Target ${Math.round(t.target)}. ${c.pass ? 'It passes both filters.' : 'It does not pass the filters.'} Check Telegram.`);
-        }
+    // alerts for new events since the last run (first run on the new rules: just record where we are)
+    const firstSci = state.sciLast == null;
+    const lastSent = firstSci ? ss.lastEnd : state.sciLast;
+    const fresh = sci.events.filter((e) => e.time > lastSent && e.type !== 'OPEN');
+    for (const e of fresh) {
+      const side = e.dir === -1 ? 'SELL' : 'BUY';
+      if (e.type === 'SETUP') {
+        await notify(`${SYMBOL} new 1H ${side} setup`, `1H closed ${e.dir === -1 ? 'below' : 'above'} ${f2(e.level)}. Leg start ${f2(e.legStart)}.\nNow wait for the pullback, then a 15m trigger. Daily trend ${ss.dirD === e.dir ? 'agrees ✅' : 'against ❌ (no trade unless it flips)'}.`);
+      } else if (e.type === 'ENTRY') {
+        await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
+        await call(`Gold ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Check Telegram.`);
+      } else {
+        const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'TRAIL_EXIT' ? 'closed on trail' : 'stopped out ❌';
+        await notify(`${SYMBOL} ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${scoreLine(fwdScore)}`);
       }
     }
-    if (lastSent === null) await notify(`${SYMBOL} ICC bot is running`, statusLine(st, lastClose));
-    if (result.events.length) state.lastEventTime = Math.max(result.events[result.events.length - 1].time, lastSent || 0);
-    else state.lastEventTime = lastSent || 0;
+    if (firstSci) await notify(`${SYMBOL} bot switched to Sci's rules`, `Now: 1H structure, 15m entries, daily trend filter, 3 AM-noon ET, 3R target.\n${statusLine(st, lastClose)}`);
+    state.sciLast = Math.max(lastSent, ...sci.events.map((e) => e.time), 0);
+    state.lastEventTime = state.sciLast;
 
     // recovered after an error
     if (state.lastError) {
@@ -219,24 +231,25 @@ function statusLine(st, lastClose) {
     // daily check-in, Monday-Friday after CHECKIN_HOUR New York time
     const n = D.ny(nowSec);
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
-      const dTrend = F.trendAt(nowSec);
-      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${dTrend === 1 ? 'up' : dTrend === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (dTrend === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
+      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
     }
 
+    const evMap = { SETUP: 'INDICATION', ENTRY: 'TRIGGER', TARGET: 'TARGET_HIT', STOP: 'STOPPED', TRAIL_EXIT: 'STOPPED' };
+    const chartEvents = sci.events.filter((e) => evMap[e.type]).slice(-40).map((e) => ({ type: evMap[e.type], time: e.time, bias: e.dir, zoneLevel: e.level, trade: e.type === 'ENTRY' ? { entry: e.entry, stop: e.stop, target: e.tp } : undefined }));
     writeIfChanged(TRADES_FILE, {
-      startedAt: state.startedAt,
+      startedAt: state.sciStartedAt,
       rr: RR,
-      forward: { score: fwdScore, filteredScore: fwdFiltered, trades: forward },
-      dailyTrend: F.trendAt(nowSec),
-      window: { score: D.score(all), trades: all.slice(-30), from: h1[0][0] },
+      forward: { score: fwdScore, filteredScore: fwdScore, trades: forward },
+      dailyTrend: ss.dirD,
+      window: { score: D.score(all), trades: all.slice(-30), from: m15[0][0] },
     });
     writeIfChanged(DATA_FILE, {
       symbol: SYMBOL, source,
-      asOf: h1[h1.length - 1][0] + 3600,
+      asOf: m15[m15.length - 1][0] + 900,
       lastClose, state: st,
-      events: result.events.filter((e) => e.type !== 'FILTERED').slice(-40),
-      swings: result.swings.slice(-30),
+      events: chartEvents,
+      swings: [],
       h4: h4.slice(-200), h1: h1.slice(-500),
     });
     console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. State:`, JSON.stringify(st));
