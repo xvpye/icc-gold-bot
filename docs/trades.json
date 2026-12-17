@@ -27,42 +27,26 @@
  "dailyTrend": -1,
  "window": {
   "score": {
-   "trades": 9,
-   "wins": 4,
+   "trades": 8,
+   "wins": 3,
    "losses": 5,
    "open": 0,
-   "winRate": 44.4,
-   "totalR": 6.86,
+   "winRate": 37.5,
+   "totalR": 3.89,
    "lossStreak": 3,
    "maxDrawdownR": -3.04
   },
   "trades": [
    {
-    "time": 1793275200,
+    "time": 1794844800,
     "dir": -1,
-    "entry": 4018.6889,
-    "stop": 4040.7369,
-    "target": 3952.544900000001,
-    "risk": 22.047999999999774,
-    "exitTime": 1793366100,
-    "result": "win",
-    "R": 2.98,
-    "filters": {
-     "trend": true,
-     "session": true,
-     "pass": true
-    }
-   },
-   {
-    "time": 1793966400,
-    "dir": -1,
-    "entry": 4063.2425,
-    "stop": 4081.16637,
-    "target": 4009.4708899999996,
-    "risk": 17.92387000000008,
-    "exitTime": 1794185100,
+    "entry": 3859.63056,
+    "stop": 3887.8046799999997,
+    "target": 3775.108200000001,
+    "risk": 28.174119999999675,
+    "exitTime": 1794930300,
     "result": "loss",
-    "R": -1.02,
+    "R": -1.01,
     "filters": {
      "trend": true,
      "session": true,
@@ -182,6 +166,6 @@
     }
    }
   ],
-  "from": 1793043900
+  "from": 1793044800
  }
 }
