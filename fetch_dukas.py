@@ -7,7 +7,8 @@ end = dt.date.today()
 start = end - dt.timedelta(days=int(years * 365))
 def get(day):
     url = f"https://datafeed.dukascopy.com/datafeed/{inst}/{day.year}/{day.month-1:02d}/{day.day:02d}/BID_candles_min_1.bi5"
-    for i in range(4):
+    last = ""
+    for i in range(5):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as r:
                 raw = r.read()
@@ -21,16 +22,17 @@ def get(day):
             return day, rows
         except urllib.error.HTTPError as e:
             if e.code == 404: return day, []
-            time.sleep(2 + i * 3)
-        except Exception:
-            time.sleep(2 + i * 3)
-    print("failed", day); return day, []
+            last = f"HTTP {e.code}"; time.sleep(3 * 2 ** i)
+        except Exception as e:
+            last = repr(e)[:80]; time.sleep(3 * 2 ** i)
+    print("failed", day, last, flush=True); return day, []
 days = [start + dt.timedelta(days=i) for i in range((end - start).days) if (start + dt.timedelta(days=i)).weekday() != 5]
 bars = []
-with ThreadPoolExecutor(8) as ex:
+with ThreadPoolExecutor(int(os.environ.get('THREADS', '2'))) as ex:
     for n, (d, rows) in enumerate(ex.map(get, days)):
         bars += rows
-        if n % 100 == 0: print(d, len(bars), flush=True)
+        if n % 50 == 0: print(d, len(bars), flush=True)
+        time.sleep(0.2)
 bars.sort()
 # pick the price scale so values look like the index level (Dukascopy stores ints)
 mid = sorted(b[4] for b in bars)[len(bars) // 2]
