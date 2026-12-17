@@ -2,19 +2,41 @@ name: fetch-nq-data
 on:
   workflow_dispatch:
     inputs:
-      instrument: { description: 'Dukascopy instrument', default: 'USATECHIDXUSD' }
       years: { description: 'Years of history', default: '3' }
-      out: { description: 'Output file', default: 'data/nq_15m.csv' }
 permissions:
   contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: python3 fetch_dukas.py "${{ inputs.instrument }}" "${{ inputs.years }}" "${{ inputs.out }}"
-      - run: |
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Yahoo NQ futures (backup source)
+        continue-on-error: true
+        run: mkdir -p data && python3 fetch_yahoo.py "NQ=F" data/nq_yahoo
+      - name: Which NQ symbols does Twelve Data have?
+        id: probe
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+        run: |
+          node td_probe.js | tee probe.txt
+          echo "best=$(grep '^BEST=' probe.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          cp probe.txt data/nq_probe.txt
+      - name: Download best Twelve Data symbol
+        if: steps.probe.outputs.best != ''
+        continue-on-error: true
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          TD_SYMBOL: ${{ steps.probe.outputs.best }}
+          YEARS: ${{ inputs.years }}
+          OUT: nq_15m.csv
+          FETCH_SLEEP_MS: '11000'
+        run: node fetch_data.js
+      - name: Save
+        if: always()
+        run: |
           git config user.name "icc-bot"; git config user.email "icc-bot@users.noreply.github.com"
-          git add "${{ inputs.out }}"; git commit -m "NQ data" || exit 0
+          git add data/nq_* || true; git commit -m "NQ data" || exit 0
           for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 5; done
