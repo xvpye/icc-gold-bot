@@ -1,0 +1,31 @@
+name: Fetch 15m history
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Years of 15-minute gold history'
+        default: '3'
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          YEARS: ${{ inputs.years }}
+        run: node fetch_data.js
+      - name: Save
+        run: |
+          git config user.name "icc-bot"
+          git config user.email "icc-bot@users.noreply.github.com"
+          git add data/
+          git commit -m "15m history" || exit 0
+          git pull --rebase
+          git push
