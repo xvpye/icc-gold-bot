@@ -31,6 +31,8 @@ const CFG = {
   // position sizing shown in entry alerts
   accountSize: +env('ACCOUNT_SIZE', '0'), // account balance in $ (GitHub variable). 0 = show sizing per $100 risked
   riskPct: +env('RISK_PCT', '1'), // % of the account to risk per trade
+  sizeMode: env('SIZE_MODE', 'lots'), // 'lots' (CFD/forex broker) or 'kalshi' (Kalshi GOLDPERP, 0.001 oz steps)
+  maxLev: +env('MAX_LEVERAGE', '5'), // never suggest more leverage than this
   // real phone call through Twilio
   twSid: env('TWILIO_ACCOUNT_SID'),
   twToken: env('TWILIO_AUTH_TOKEN'),
@@ -157,6 +159,19 @@ const scoreLine = (s) => (s.trades ? `Forward test: ${s.trades} trades, ${s.wins
 function sizing(entry, stop) {
   const perOz = Math.abs(entry - stop);
   if (!(perOz > 0)) return '';
+  if (CFG.sizeMode === 'kalshi') {
+    const acct = CFG.accountSize > 0 ? CFG.accountSize : 200;
+    const riskUsd = acct * CFG.riskPct / 100;
+    const oz = Math.floor((riskUsd / perOz) * 1000) / 1000; // Kalshi GOLDPERP trades in 0.001 oz steps; round down
+    if (oz < 0.001) return `\nKalshi GOLDPERP: stop too wide for a $${riskUsd.toFixed(2)} risk. SKIP.`;
+    const notional = oz * entry;
+    const need = notional / acct; // leverage needed just to hold the position with the whole account as margin
+    const lev = Math.max(1, Math.min(CFG.maxLev, Math.ceil(need) + 1)); // one step of headroom
+    const margin = notional / lev;
+    const moveToWipe = (margin / oz); // $/oz move that would eat the posted margin (liquidation comes a bit before this)
+    const warn = need > CFG.maxLev ? `\n⚠️ Needs ${need.toFixed(1)}x, above your ${CFG.maxLev}x cap: SKIP this one.` : '';
+    return `\nKalshi GOLDPERP order (${CFG.riskPct}% of $${acct} = $${riskUsd.toFixed(2)} risk):\n• ${entry > stop ? 'BUY / long' : 'SELL / short'} ${oz.toFixed(3)} oz (≈ $${notional.toFixed(0)} of gold)\n• Leverage: ${lev}x → about $${margin.toFixed(0)} margin\n• Stop-loss ${f2(stop)} (−$${(oz * perOz).toFixed(2)}), take-profit at the target (+$${(oz * perOz * 3).toFixed(2)})\n• Liquidation is about $${moveToWipe.toFixed(0)}/oz away vs your $${perOz.toFixed(0)}/oz stop, so the stop hits first${warn}`;
+  }
   const riskUsd = CFG.accountSize > 0 ? CFG.accountSize * CFG.riskPct / 100 : 100;
   const oz = riskUsd / perOz;
   const lots = Math.floor(oz) / 100; // round DOWN so you never risk more than planned
