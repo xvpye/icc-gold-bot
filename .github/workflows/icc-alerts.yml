@@ -40,6 +40,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SEND_TEST: ${{ inputs.send_test }}
           CHECKIN_HOUR: ${{ vars.CHECKIN_HOUR }}
+          TELEGRAM_CALL_USER: ${{ secrets.TELEGRAM_CALL_USER }}
+          CALL_ONLY_FILTERED: ${{ vars.CALL_ONLY_FILTERED }}
         run: node bot.js
 
       - name: Save state, trade log and chart data
