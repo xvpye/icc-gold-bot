@@ -1,8 +1,10 @@
 name: ICC gold alerts
 
+# Each scheduled run stays alive ~5.5 hours and scans right after every 15-minute candle close (loop.js),
+# so alerts no longer depend on GitHub's late cron. The schedule only restarts the loop.
 on:
   schedule:
-    - cron: '*/5 * * * *' # every 5 minutes (GitHub may delay a run by a few minutes)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       send_test:
@@ -14,13 +16,14 @@ permissions:
   contents: write
 
 concurrency:
-  group: icc-alerts
+  # scheduled runs queue behind the running loop; manual test runs are separate and scan once
+  group: ${{ github.event_name == 'workflow_dispatch' && 'icc-manual' || 'icc-alerts' }}
   cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
 
@@ -28,8 +31,9 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run ICC scan
+      - name: Scan every 15-minute candle
         env:
+          LOOP_MINUTES: ${{ github.event_name == 'workflow_dispatch' && '0' || '330' }}
           DATA_SOURCE: ${{ vars.DATA_SOURCE }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           OANDA_API_KEY: ${{ secrets.OANDA_API_KEY }}
@@ -46,18 +50,6 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_FROM: ${{ secrets.TWILIO_FROM }}
           CALL_TO: ${{ secrets.CALL_TO }}
-        run: node bot.js
-
-      - name: Save state, trade log and chart data
-        if: always()
-        run: |
-          git config user.name "icc-bot"
-          git config user.email "icc-bot@users.noreply.github.com"
-          git add -A state.json docs/
-          if git diff --cached --quiet; then
-            echo "No changes"
-          else
-            git commit -m "ICC update"
-            git pull --rebase --quiet || true
-            git push
-          fi
+          ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE }}
+          RISK_PCT: ${{ vars.RISK_PCT }}
+        run: node loop.js
