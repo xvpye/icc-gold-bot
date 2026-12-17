@@ -93,16 +93,22 @@ const DEFAULTS = {
   cost: 0.4, // $ per oz round trip (spread + slippage)
   buffer: 0.2, // $ beyond the correction extreme for the stop
   maxSetupHours: 72, // forget an indication after this long without entry
+  entrySec: 900, structSec: 3600, alignSec: 14400, // timeframes: entry bars (input), structure (indication), alignment
+  chopN: 24, minER: 0, // choppy-market filter: efficiency ratio of the last chopN structure bars must be >= minER (0 = off)
 };
 
 function run(m15, opt = {}) {
   const o = Object.assign({}, DEFAULTS, opt);
-  const h1 = aggregate(m15, (t) => t - (t % HOUR), HOUR);
-  const h4 = aggregate(m15, (t) => nyAligned(t, 4), 4 * HOUR);
+  const ES = o.entrySec;
+  const h1 = aggregate(m15, (t) => t - (t % o.structSec), o.structSec);
+  const h4 = o.alignSec >= 14400 ? aggregate(m15, (t) => nyAligned(t, o.alignSec / 3600), o.alignSec) : aggregate(m15, (t) => t - (t % o.alignSec), o.alignSec);
+  // efficiency ratio per structure bar: net move / path over the last chopN bars (1 = clean trend, ~0 = chop)
+  const er = h1.map((b, i) => { if (i < o.chopN) return 1; let path = 0; for (let k = i - o.chopN + 1; k <= i; k++) path += Math.abs(h1[k].c - h1[k - 1].c); return path ? Math.abs(b.c - h1[i - o.chopN].c) / path : 0; });
+  let erNow = 1;
   const d1 = aggregate(o.dailySource || m15, (t) => nyAligned(t, 24), 24 * HOUR);
   const S1 = structure(h1, o.n1h);
   const S4 = structure(h4, o.n4h);
-  const p15 = pivots(m15.map((b) => ({ t: b[0], h: b[2], l: b[3], end: b[0] + 900 })), o.n15);
+  const p15 = pivots(m15.map((b) => ({ t: b[0], h: b[2], l: b[3], end: b[0] + ES })), o.n15);
   // daily EMA50 trend known at each daily close
   const dTrend = []; { let e = null; const k = 2 / 51; d1.forEach((b, i) => { e = e === null ? b.c : b.c * k + e * (1 - k); dTrend.push({ end: b.end, dir: i >= 50 ? (b.c > e ? 1 : -1) : 0 }); }); }
 
@@ -115,12 +121,13 @@ function run(m15, opt = {}) {
 
   for (let j = 0; j < m15.length; j++) {
     const [t, , hi, lo, cl] = m15[j];
-    const end = t + 900;
+    const end = t + ES;
     while (i4 < h4.length && h4[i4].end <= end) { dir4 = S4.dirAt[i4]; i4++; }
     while (id < dTrend.length && dTrend[id].end <= end) { dirD = dTrend[id].dir; id++; }
     while (ip < p15.length && p15[ip].conf <= end) { sw15[p15[ip].type].push(p15[ip]); ip++; }
     // new 1H indications that completed by now
     while (i1 < h1.length && h1[i1].end <= end) {
+      erNow = er[i1];
       while (ev < S1.events.length && S1.events[ev].i === i1) {
         const e = S1.events[ev++];
         if (!pos) { setup = { dir: e.dir, level: e.level, legStart: e.legStart, ext: e.ext, extT: h1[e.i].t, corr: null, start: e.end }; events.push({ type: 'SETUP', time: e.end, dir: e.dir, level: e.level, legStart: e.legStart, ext: e.ext }); }
@@ -158,7 +165,7 @@ function run(m15, opt = {}) {
       if (d === 1 ? hi > setup.ext : lo < setup.ext) { setup.ext = d === 1 ? hi : lo; setup.extT = t; }
       const sw = d === 1 ? sw15.H : sw15.L; // a 15m swing high (for buys) after the extreme means the correction has started
       const last = sw.length ? sw[sw.length - 1] : null;
-      if (last && last.t >= setup.extT - 900) setup.corr = { ext: d === 1 ? lo : hi, trigger: null };
+      if (last && last.t >= setup.extT - ES) setup.corr = { ext: d === 1 ? lo : hi, trigger: null };
       else continue;
     }
     // correction running: track its extreme and the latest 15m counter swing (the lower high for buys)
@@ -176,10 +183,11 @@ function run(m15, opt = {}) {
     const beyond = !o.aboveLevel || (d === 1 ? cl > setup.level : cl < setup.level);
     if (!beyond) continue;
     // filters
-    const nyp = nyParts(t + 900);
+    const nyp = nyParts(t + ES);
     if (o.session && (nyp.mins < o.session[0] || nyp.mins >= o.session[1])) continue;
     if (o.align4h && dir4 !== d) continue;
     if (o.dailyTrend && dirD !== d) continue;
+    if (o.minER > 0 && erNow < o.minER) continue;
     const entry = cl;
     const stop = d === 1 ? c.ext - o.buffer : c.ext + o.buffer;
     const risk = (entry - stop) * d;
@@ -192,7 +200,7 @@ function run(m15, opt = {}) {
     events.push({ type: 'ENTRY', time: end, dir: d, entry, stop, tp, risk });
     setup = null;
   }
-  const state = { setup, pos, dir4, dirD, lastEnd: m15.length ? m15[m15.length - 1][0] + 900 : 0 };
+  const state = { setup, pos, dir4, dirD, lastEnd: m15.length ? m15[m15.length - 1][0] + ES : 0, er: erNow };
   if (pos && !o.live) close(m15[m15.length - 1][4], m15[m15.length - 1][0], 'open at end');
   trades.state = state;
   trades.events = events;
@@ -201,8 +209,8 @@ function run(m15, opt = {}) {
   function close(px, t, why) {
     const p = pos;
     const pnl = p.bank + p.size * (px - p.entry) * p.dir - o.cost;
-    events.push({ type: why === 'target' ? 'TARGET' : why === 'trail' ? 'TRAIL_EXIT' : why === 'open at end' ? 'OPEN' : 'STOP', time: t + 900, dir: p.dir, exit: px, R: pnl / p.risk });
-    trades.push({ t: p.t, exitT: t + 900, dir: p.dir, entry: p.entry, stop: p.stop, tp: p.tp, risk: p.risk, exit: px, why, R: pnl / p.risk, usd: pnl });
+    events.push({ type: why === 'target' ? 'TARGET' : why === 'trail' ? 'TRAIL_EXIT' : why === 'open at end' ? 'OPEN' : 'STOP', time: t + ES, dir: p.dir, exit: px, R: pnl / p.risk });
+    trades.push({ t: p.t, exitT: t + ES, dir: p.dir, entry: p.entry, stop: p.stop, tp: p.tp, risk: p.risk, exit: px, why, R: pnl / p.risk, usd: pnl });
     pos = null;
   }
 }

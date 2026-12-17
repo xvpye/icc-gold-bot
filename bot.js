@@ -33,6 +33,7 @@ const CFG = {
   riskPct: +env('RISK_PCT', '1'), // % of the account to risk per trade
   sizeMode: env('SIZE_MODE', 'lots'), // 'lots' (CFD/forex broker) or 'kalshi' (Kalshi GOLDPERP, 0.001 oz steps)
   maxLev: +env('MAX_LEVERAGE', '5'), // never suggest more leverage than this
+  newsMins: +env('NEWS_WINDOW_MIN', '30'), // skip entries this many minutes either side of high-impact USD news (0 = off)
   // real phone call through Twilio
   twSid: env('TWILIO_ACCOUNT_SID'),
   twToken: env('TWILIO_AUTH_TOKEN'),
@@ -155,6 +156,24 @@ function writeIfChanged(file, obj) {
 
 const scoreLine = (s) => (s.trades ? `Forward test: ${s.trades} trades, ${s.wins}W ${s.losses}L (${s.winRate}%), ${s.totalR >= 0 ? '+' : ''}${s.totalR}R` : 'Forward test: no closed trades yet');
 
+// High-impact USD news from the Forex Factory weekly calendar feed, cached in state for 4 hours.
+async function newsEvents(state, nowSec) {
+  const c = state.news;
+  if (c && nowSec - c.fetchedAt < 4 * 3600) return c.events;
+  const events = [];
+  for (const which of ['thisweek', 'nextweek']) {
+    try {
+      const r = await fetch(`https://nfs.faireconomy.media/ff_calendar_${which}.json`);
+      if (!r.ok) continue;
+      for (const e of await r.json()) if (e.country === 'USD' && e.impact === 'High') events.push({ t: Math.floor(Date.parse(e.date) / 1000), title: e.title });
+    } catch (e) { console.log('news feed failed:', e.message); }
+  }
+  if (events.length || !c) state.news = { fetchedAt: nowSec, events };
+  return state.news ? state.news.events : [];
+}
+const nearNews = (events, t) => (CFG.newsMins > 0 ? events.filter((e) => Math.abs(e.t - t) <= CFG.newsMins * 60) : []);
+const etTime = (t) => new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+
 // How big to trade so that hitting the stop loses exactly the planned amount. Gold: 1 standard lot = 100 oz, 0.01 lot = 1 oz.
 function sizing(entry, stop) {
   const perOz = Math.abs(entry - stop);
@@ -234,10 +253,14 @@ function statusLine(st, lastClose) {
     const firstSci = state.sciLast == null;
     const lastSent = firstSci ? ss.lastEnd : state.sciLast;
     const fresh = sci.events.filter((e) => e.time > lastSent && e.type !== 'OPEN');
+    const news = await newsEvents(state, nowSec);
     for (const e of fresh) {
       const side = e.dir === -1 ? 'SELL' : 'BUY';
       if (e.type === 'SETUP') {
         await notify(`${SYMBOL} new 1H ${side} setup`, `1H closed ${e.dir === -1 ? 'below' : 'above'} ${f2(e.level)}. Leg start ${f2(e.legStart)}.\nNow wait for the pullback, then a 15m trigger. Daily trend ${ss.dirD === e.dir ? 'agrees ✅' : 'against ❌ (no trade unless it flips)'}.`);
+      } else if (e.type === 'ENTRY' && nearNews(news, e.time).length) {
+        const n = nearNews(news, e.time);
+        await notify(`⚠️ ${SYMBOL} ${side} signal SKIPPED (news)`, `Entry ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${n.map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nSci stays out around big news, so no trade and no call. The bot still tracks it on paper.`);
       } else if (e.type === 'ENTRY') {
         await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)${sizing(e.entry, e.stop)}\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
         await call(`Gold ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Check Telegram.`);
@@ -262,6 +285,18 @@ function statusLine(st, lastClose) {
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
       await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
+    }
+
+    // weekly report: Friday after 5 PM New York time
+    if (n.weekday === 'Fri' && n.hour >= 17 && state.lastWeekly !== n.date) {
+      const weekAgo = nowSec - 7 * 86400;
+      const wk = all.filter((t) => t.time >= weekAgo && t.result !== 'open');
+      const ws = D.score(wk);
+      const riskUsd = (CFG.accountSize > 0 ? CFG.accountSize : 200) * CFG.riskPct / 100;
+      const upcoming = news.filter((e) => e.t > nowSec && e.t < nowSec + 7 * 86400).slice(0, 8);
+      const lines = wk.map((t) => `• ${etTime(t.time)} ${t.dir === -1 ? 'SELL' : 'BUY'} ${f2(t.entry)} → ${t.result === 'win' ? 'target' : 'stop'} (${t.R >= 0 ? '+' : ''}${t.R}R)`).join('\n');
+      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
+      state.lastWeekly = n.date;
     }
 
     const evMap = { SETUP: 'INDICATION', ENTRY: 'TRIGGER', TARGET: 'TARGET_HIT', STOP: 'STOPPED', TRAIL_EXIT: 'STOPPED' };
