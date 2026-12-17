@@ -4,5 +4,26 @@
  "tgChat": "5109996343",
  "lastCheckin": "2026-12-17",
  "sciStartedAt": 1797493934,
- "sciLast": 1797530400
+ "sciLast": 1797530400,
+ "news": {
+  "fetchedAt": 1797536204,
+  "events": [
+   {
+    "t": 1797341400,
+    "title": "Core PPI m/m"
+   },
+   {
+    "t": 1797341400,
+    "title": "PPI m/m"
+   },
+   {
+    "t": 1797427800,
+    "title": "Core Retail Sales m/m"
+   },
+   {
+    "t": 1797427800,
+    "title": "Retail Sales m/m"
+   }
+  ]
+ }
 }
