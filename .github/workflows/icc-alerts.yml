@@ -52,4 +52,6 @@ jobs:
           CALL_TO: ${{ secrets.CALL_TO }}
           ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE }}
           RISK_PCT: ${{ vars.RISK_PCT }}
+          SIZE_MODE: ${{ vars.SIZE_MODE }}
+          MAX_LEVERAGE: ${{ vars.MAX_LEVERAGE }}
         run: node loop.js
