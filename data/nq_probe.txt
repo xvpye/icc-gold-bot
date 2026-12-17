@@ -1,0 +1,9 @@
+NQ: Twelve Data failed: **symbol** or **figi** parameter is missing or invalid. Please provide a valid symbol according to API documentation: ht
+NDX: Twelve Data failed: This symbol is available starting with the Grow or Venture plan. Consider upgrading now at https://twelvedata.com/pricin
+NQ1!: Twelve Data failed: **symbol** or **figi** parameter is missing or invalid. Please provide a valid symbol according to API documentation: ht
+MNQ: Twelve Data failed: **symbol** or **figi** parameter is missing or invalid. Please provide a valid symbol according to API documentation: ht
+NAS100: Twelve Data failed: **symbol** or **figi** parameter is missing or invalid. Please provide a valid symbol according to API documentation: ht
+US100: Twelve Data failed: This symbol is available starting with the Pro or Venture plan. Consider upgrading now at https://twelvedata.com/pricing
+IXIC: Twelve Data failed: **symbol** or **figi** parameter is missing or invalid. Please provide a valid symbol according to API documentation: ht
+QQQ: 500 bars, overnight bars 0, last 2026-12-17T20:45:00.000Z close 667.54
+BEST=QQQ
