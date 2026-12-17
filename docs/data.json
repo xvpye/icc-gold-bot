@@ -1,27 +1,21 @@
 {
  "symbol": "XAUUSD",
  "source": "Twelve Data",
- "asOf": 1797516900,
- "lastClose": 3669.81572,
+ "asOf": 1797519600,
+ "lastClose": 3669.62916,
  "state": {
-  "bias": 0,
-  "leg": null,
-  "ext": null,
-  "zoneLevel": null,
-  "zoneReached": false,
-  "corrExt": null,
+  "bias": -1,
+  "leg": 3683.91969,
+  "ext": 3664.00969,
+  "zoneLevel": 3670.67816,
+  "zoneReached": true,
+  "corrExt": 3676.37191,
   "triggerLevel": null,
   "dailyTrend": -1,
   "trend4h": -1,
   "openTrade": null
  },
  "events": [
-  {
-   "type": "INDICATION",
-   "time": 1795392000,
-   "bias": 1,
-   "zoneLevel": 3540.20444
-  },
   {
    "type": "INDICATION",
    "time": 1795442400,
@@ -270,6 +264,12 @@
    "time": 1797512400,
    "bias": 1,
    "zoneLevel": 3683.91969
+  },
+  {
+   "type": "INDICATION",
+   "time": 1797519600,
+   "bias": -1,
+   "zoneLevel": 3670.67816
   }
  ],
  "swings": [],
@@ -1676,13 +1676,6 @@
   ]
  ],
  "h1": [
-  [
-   1795716000,
-   3567.67865,
-   3569.77118,
-   3565.82513,
-   3568.19446
-  ],
   [
    1795719600,
    3568.23004,
@@ -5175,6 +5168,13 @@
    3697.67786,
    3672.42012,
    3675.57922
+  ],
+  [
+   1797516000,
+   3675.3126,
+   3676.37191,
+   3664.00969,
+   3669.62916
   ]
  ]
 }
