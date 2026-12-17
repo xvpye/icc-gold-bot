@@ -33,8 +33,8 @@ function group(h1, periodSec, nowSec) {
 }
 
 // One page of 1H bars from Twelve Data (max 5000). endDate is optional, UTC 'YYYY-MM-DD HH:MM:SS'.
-async function twelveDataPage(key, symbol, outputsize, endDate) {
-  let url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1h&outputsize=${outputsize}&timezone=UTC&order=asc&apikey=${key}`;
+async function twelveDataPage(key, symbol, outputsize, endDate, interval = '1h') {
+  let url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=${outputsize}&timezone=UTC&order=asc&apikey=${key}`;
   if (endDate) url += `&end_date=${encodeURIComponent(endDate)}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const r = await fetch(url);
