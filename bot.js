@@ -28,6 +28,11 @@ const CFG = {
   // Telegram voice call on BUY/SELL triggers, through CallMeBot (send /start to @CallMeBot_txtbot first)
   callUser: env('TELEGRAM_CALL_USER'), // your Telegram @username
   callOnlyFiltered: env('CALL_ONLY_FILTERED', 'false') === 'true',
+  // real phone call through Twilio
+  twSid: env('TWILIO_ACCOUNT_SID'),
+  twToken: env('TWILIO_AUTH_TOKEN'),
+  twFrom: env('TWILIO_FROM'), // your Twilio number, like +15715551234
+  callTo: env('CALL_TO'), // your cell, like +17035551234
 };
 const SYMBOL = CFG.instrument.replace('_', '');
 const ROOT = __dirname;
@@ -70,8 +75,27 @@ async function notify(title, body) {
   console.log(`notify: ${title} | ${body} -> ${sent.join(', ')}`);
 }
 
+// Rings your real phone and reads the message out loud twice (Twilio).
+async function phoneCall(text) {
+  if (!(CFG.twSid && CFG.twToken && CFG.twFrom && CFG.callTo)) return;
+  const esc = (s) => s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
+  const twiml = `<Response><Pause length="1"/><Say voice="Polly.Matthew" loop="2">${esc(text)}</Say></Response>`;
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${CFG.twSid}/Calls.json`, {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(`${CFG.twSid}:${CFG.twToken}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ To: CFG.callTo, From: CFG.twFrom, Twiml: twiml }),
+    });
+    const j = await r.json().catch(() => ({}));
+    console.log(`twilio call ${r.status}${j.message ? ': ' + j.message : ''}${j.status ? ' (' + j.status + ')' : ''}`);
+  } catch (e) {
+    console.log('twilio call failed:', e.message);
+  }
+}
+
 // Rings your Telegram and reads the message out loud (CallMeBot free API).
 async function call(text) {
+  await phoneCall(text);
   if (!CFG.callUser) return;
   const user = CFG.callUser.startsWith('@') || CFG.callUser.startsWith('+') ? CFG.callUser : '@' + CFG.callUser;
   const q = new URLSearchParams({ user, text, lang: 'en-US-Standard-B', rpt: '2', cc: 'missed' });
