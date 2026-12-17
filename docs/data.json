@@ -1,590 +1,278 @@
 {
  "symbol": "XAUUSD",
  "source": "Twelve Data",
- "asOf": 1797490800,
- "lastClose": 3679.36283,
+ "asOf": 1797493500,
+ "lastClose": 3685.8219,
  "state": {
   "bias": -1,
   "leg": 3726.08391,
   "ext": 3613.8918,
-  "zoneLevel": 3669.987855,
+  "zoneLevel": 3646.97301,
   "zoneReached": true,
-  "correctionExtreme": 3685.27732,
-  "triggerLevel": null,
-  "armed": false,
-  "openTrade": null,
-  "indicationTime": 1797429600
+  "corrExt": 3687.31563,
+  "triggerLevel": 3678.63449,
+  "dailyTrend": -1,
+  "trend4h": -1,
+  "openTrade": null
  },
  "events": [
   {
-   "type": "ZONE",
-   "time": 1794304800,
-   "bias": 1,
-   "zoneLevel": 4101.933295,
-   "price": 4087.89383,
-   "swing": 4127.68319,
-   "leg": 4054.85948,
-   "ext": 4149.00711
-  },
-  {
    "type": "INDICATION",
-   "time": 1794319200,
-   "bias": -1,
-   "broken": 4054.85948,
-   "leg": 4149.00711,
-   "ext": 4039.91435,
-   "zoneLevel": 4094.46073,
-   "close": 4052.68987
-  },
-  {
-   "type": "INDICATION",
-   "time": 1794420000,
-   "bias": -1,
-   "broken": 4013.8075,
-   "leg": 4149.00711,
-   "ext": 3993.29127,
-   "zoneLevel": 4071.14919,
-   "close": 3993.5413
-  },
-  {
-   "type": "INDICATION",
-   "time": 1794808800,
-   "bias": -1,
-   "broken": 3868.62161,
-   "leg": 3923.92045,
-   "ext": 3833.62085,
-   "zoneLevel": 3878.77065,
-   "close": 3836.3872
-  },
-  {
-   "type": "ZONE",
-   "time": 1794841200,
-   "bias": -1,
-   "zoneLevel": 3878.77065,
-   "price": 3880.11675,
-   "swing": 3833.62085,
-   "leg": 3923.92045,
-   "ext": 3833.62085
-  },
-  {
-   "type": "TRIGGER",
-   "time": 1794924000,
-   "bias": -1,
-   "trade": {
-    "dir": -1,
-    "entry": 3851.59645,
-    "stop": 3887.60468,
-    "target": 3779.57999,
-    "risk": 36.00822999999991,
-    "time": 1794924000
-   },
-   "swing": 3852.76068
-  },
-  {
-   "type": "STOPPED",
-   "time": 1794931200,
-   "bias": -1,
-   "trade": {
-    "dir": -1,
-    "entry": 3851.59645,
-    "stop": 3887.60468,
-    "target": 3779.57999,
-    "risk": 36.00822999999991,
-    "time": 1794924000
-   },
-   "price": 3887.60468
-  },
-  {
-   "type": "INDICATION",
-   "time": 1794967200,
-   "bias": -1,
-   "broken": 3833.62085,
-   "leg": 3901.17794,
-   "ext": 3805.88563,
-   "zoneLevel": 3853.531785,
-   "close": 3809.03473
-  },
-  {
-   "type": "INDICATION",
-   "time": 1795370400,
-   "bias": 1,
-   "broken": 3537.81929,
-   "leg": 3529.18308,
-   "ext": 3538.50676,
-   "zoneLevel": 3533.84492,
-   "close": 3538.37862
-  },
-  {
-   "type": "ZONE",
    "time": 1795377600,
-   "bias": 1,
-   "zoneLevel": 3534.69376,
-   "price": 3532.82841,
-   "swing": null,
-   "leg": 3529.18308,
-   "ext": 3540.20444
+   "bias": -1,
+   "zoneLevel": 3536.08462
   },
   {
-   "type": "ZONE",
+   "type": "INDICATION",
    "time": 1795392000,
    "bias": 1,
-   "zoneLevel": 3557.73456,
-   "price": 3582.56947,
-   "swing": null,
-   "leg": 3529.18308,
-   "ext": 3586.28604
-  },
-  {
-   "type": "ZONE",
-   "time": 1795399200,
-   "bias": 1,
-   "zoneLevel": 3580.26443,
-   "price": 3601.37886,
-   "swing": null,
-   "leg": 3529.18308,
-   "ext": 3631.34578
-  },
-  {
-   "type": "ZONE",
-   "time": 1795510800,
-   "bias": 1,
-   "zoneLevel": 3609.13354,
-   "price": 3620.07986,
-   "swing": 3681.19669,
-   "leg": 3529.18308,
-   "ext": 3689.084
-  },
-  {
-   "type": "INVALIDATED",
-   "time": 1795586400,
-   "bias": 1,
-   "leg": 3529.18308,
-   "close": 3525.20783
+   "zoneLevel": 3540.20444
   },
   {
    "type": "INDICATION",
-   "time": 1795615200,
-   "bias": -1,
-   "broken": 3521.75025,
-   "leg": 3689.084,
-   "ext": 3465.44291,
-   "zoneLevel": 3577.2634550000002,
-   "close": 3467.03271
+   "time": 1795442400,
+   "bias": 1,
+   "zoneLevel": 3636.76037
   },
   {
-   "type": "ZONE",
-   "time": 1795636800,
+   "type": "INDICATION",
+   "time": 1795510800,
    "bias": -1,
-   "zoneLevel": 3557.781785,
-   "price": 3547.53124,
-   "swing": null,
-   "leg": 3689.084,
-   "ext": 3426.47957
+   "zoneLevel": 3620.56481
   },
   {
    "type": "TRIGGER",
+   "time": 1795527900,
+   "bias": -1,
+   "trade": {
+    "entry": 3618.48637,
+    "stop": 3646.3751599999996,
+    "target": 3534.8200000000015
+   }
+  },
+  {
+   "type": "TARGET_HIT",
+   "time": 1795570200,
+   "bias": -1
+  },
+  {
+   "type": "INDICATION",
+   "time": 1795586400,
+   "bias": -1,
+   "zoneLevel": 3534.11231
+  },
+  {
+   "type": "TRIGGER",
+   "time": 1795606200,
+   "bias": -1,
+   "trade": {
+    "entry": 3519.26749,
+    "stop": 3539.79733,
+    "target": 3457.677970000001
+   }
+  },
+  {
+   "type": "TARGET_HIT",
+   "time": 1795617900,
+   "bias": -1
+  },
+  {
+   "type": "INDICATION",
+   "time": 1795644000,
+   "bias": 1,
+   "zoneLevel": 3575.64561
+  },
+  {
+   "type": "INDICATION",
    "time": 1795690800,
    "bias": -1,
-   "trade": {
-    "dir": -1,
-    "entry": 3555.95922,
-    "stop": 3606.46278,
-    "target": 3454.952100000001,
-    "risk": 50.50355999999965,
-    "time": 1795690800
-   },
-   "swing": 3561.8878
-  },
-  {
-   "type": "STOPPED",
-   "time": 1795748400,
-   "bias": -1,
-   "trade": {
-    "dir": -1,
-    "entry": 3555.95922,
-    "stop": 3606.46278,
-    "target": 3454.952100000001,
-    "risk": 50.50355999999965,
-    "time": 1795690800
-   },
-   "price": 3606.46278
+   "zoneLevel": 3561.8878
   },
   {
    "type": "INDICATION",
-   "time": 1795759200,
+   "time": 1795741200,
+   "bias": -1,
+   "zoneLevel": 3565.14747
+  },
+  {
+   "type": "INDICATION",
+   "time": 1795744800,
    "bias": 1,
-   "broken": 3606.46278,
-   "leg": 3426.47957,
-   "ext": 3666.09231,
-   "zoneLevel": 3546.2859399999998,
-   "close": 3641.96854
+   "zoneLevel": 3585.51452
   },
   {
    "type": "INDICATION",
-   "time": 1796176800,
-   "bias": -1,
-   "broken": 3588.6026,
-   "leg": 3677.28175,
-   "ext": 3576.02632,
-   "zoneLevel": 3626.654035,
-   "close": 3583.22361
+   "time": 1795964400,
+   "bias": 1,
+   "zoneLevel": 3654.6784
   },
   {
-   "type": "ZONE",
+   "type": "INDICATION",
+   "time": 1795996800,
+   "bias": 1,
+   "zoneLevel": 3661.59137
+  },
+  {
+   "type": "INDICATION",
+   "time": 1796047200,
+   "bias": -1,
+   "zoneLevel": 3647.29098
+  },
+  {
+   "type": "INDICATION",
+   "time": 1796090400,
+   "bias": -1,
+   "zoneLevel": 3609.19623
+  },
+  {
+   "type": "INDICATION",
+   "time": 1796097600,
+   "bias": 1,
+   "zoneLevel": 3636.23141
+  },
+  {
+   "type": "INDICATION",
+   "time": 1796173200,
+   "bias": -1,
+   "zoneLevel": 3594.98471
+  },
+  {
+   "type": "INDICATION",
    "time": 1796202000,
-   "bias": -1,
-   "zoneLevel": 3624.291385,
-   "price": 3624.43354,
-   "swing": null,
-   "leg": 3677.28175,
-   "ext": 3571.30102
-  },
-  {
-   "type": "INVALIDATED",
-   "time": 1796281200,
-   "bias": -1,
-   "leg": 3677.28175,
-   "close": 3680.92937
+   "bias": 1,
+   "zoneLevel": 3620.05253
   },
   {
    "type": "INDICATION",
-   "time": 1796292000,
+   "time": 1796266800,
    "bias": 1,
-   "broken": 3678.36386,
-   "leg": 3571.30102,
-   "ext": 3699.23707,
-   "zoneLevel": 3635.269045,
-   "close": 3697.6768
+   "zoneLevel": 3669.39379
   },
   {
-   "type": "ZONE",
-   "time": 1796364000,
+   "type": "INDICATION",
+   "time": 1796281200,
    "bias": 1,
-   "zoneLevel": 3673.72543,
-   "price": 3647.70634,
-   "swing": 3752.9085,
-   "leg": 3571.30102,
-   "ext": 3776.14984
+   "zoneLevel": 3676.87613
+  },
+  {
+   "type": "INDICATION",
+   "time": 1796371200,
+   "bias": -1,
+   "zoneLevel": 3646.57404
   },
   {
    "type": "TRIGGER",
+   "time": 1796390100,
+   "bias": -1,
+   "trade": {
+    "entry": 3631.96586,
+    "stop": 3658.6473499999997,
+    "target": 3551.92139
+   }
+  },
+  {
+   "type": "STOPPED",
+   "time": 1796391900,
+   "bias": -1
+  },
+  {
+   "type": "INDICATION",
    "time": 1796403600,
    "bias": 1,
-   "trade": {
-    "dir": 1,
-    "entry": 3766.22876,
-    "stop": 3631.08206,
-    "target": 4036.5221599999995,
-    "risk": 135.14669999999978,
-    "time": 1796403600
-   },
-   "swing": 3752.9085
+   "zoneLevel": 3752.9085
   },
   {
    "type": "INDICATION",
-   "time": 1796421600,
+   "time": 1796569200,
    "bias": 1,
-   "broken": 3776.14984,
-   "leg": 3631.08206,
-   "ext": 3793.18544,
-   "zoneLevel": 3712.13375,
-   "close": 3792.38851
+   "zoneLevel": 3790.61791
   },
   {
    "type": "INDICATION",
-   "time": 1796580000,
-   "bias": 1,
-   "broken": 3793.3389,
-   "leg": 3631.08206,
-   "ext": 3793.70378,
-   "zoneLevel": 3712.3929200000002,
-   "close": 3793.6243
+   "time": 1796608800,
+   "bias": -1,
+   "zoneLevel": 3790.3851
   },
   {
    "type": "INDICATION",
-   "time": 1796781600,
+   "time": 1796666400,
    "bias": -1,
-   "broken": 3747.70024,
-   "leg": 3795.35449,
-   "ext": 3739.29626,
-   "zoneLevel": 3767.3253750000003,
-   "close": 3745.66336
-  },
-  {
-   "type": "ZONE",
-   "time": 1796781600,
-   "bias": -1,
-   "zoneLevel": 3767.3253750000003,
-   "price": 3745.66336,
-   "swing": null,
-   "leg": 3795.35449,
-   "ext": 3739.29626
-  },
-  {
-   "type": "ZONE",
-   "time": 1796788800,
-   "bias": -1,
-   "zoneLevel": 3766.167025,
-   "price": 3777.23551,
-   "swing": null,
-   "leg": 3795.35449,
-   "ext": 3736.97956
-  },
-  {
-   "type": "INVALIDATED",
-   "time": 1796832000,
-   "bias": -1,
-   "leg": 3795.35449,
-   "close": 3797.20457
+   "zoneLevel": 3753.19021
   },
   {
    "type": "INDICATION",
-   "time": 1796853600,
-   "bias": 1,
-   "broken": 3798.81477,
-   "leg": 3736.97956,
-   "ext": 3852.46272,
-   "zoneLevel": 3794.72114,
-   "close": 3833.0847
+   "time": 1796774400,
+   "bias": -1,
+   "zoneLevel": 3757.02166
   },
   {
-   "type": "ZONE",
-   "time": 1796868000,
+   "type": "INDICATION",
+   "time": 1796828400,
    "bias": 1,
-   "zoneLevel": 3794.72114,
-   "price": 3760.20116,
-   "swing": 3852.46272,
-   "leg": 3736.97956,
-   "ext": 3852.46272
+   "zoneLevel": 3788.80226
   },
   {
-   "type": "INVALIDATED",
+   "type": "INDICATION",
+   "time": 1796850000,
+   "bias": 1,
+   "zoneLevel": 3816.79389
+  },
+  {
+   "type": "INDICATION",
    "time": 1796918400,
-   "bias": 1,
-   "leg": 3736.97956,
-   "close": 3735.65647
-  },
-  {
-   "type": "INDICATION",
-   "time": 1796940000,
    "bias": -1,
-   "broken": 3720.33084,
-   "leg": 3852.46272,
-   "ext": 3681.98047,
-   "zoneLevel": 3767.221595,
-   "close": 3684.06463
-  },
-  {
-   "type": "ZONE",
-   "time": 1797210000,
-   "bias": -1,
-   "zoneLevel": 3747.5259349999997,
-   "price": 3735.35928,
-   "swing": 3727.93043,
-   "leg": 3852.46272,
-   "ext": 3642.58915
+   "zoneLevel": 3756.06297
   },
   {
    "type": "TRIGGER",
-   "time": 1797213600,
+   "time": 1796993100,
    "bias": -1,
    "trade": {
-    "dir": -1,
-    "entry": 3712.81175,
-    "stop": 3749.84553,
-    "target": 3638.7441899999994,
-    "risk": 37.033780000000206,
-    "time": 1797213600
-   },
-   "swing": 3727.93043
+    "entry": 3722.5758,
+    "stop": 3739.71962,
+    "target": 3671.1443400000007
+   }
+  },
+  {
+   "type": "STOPPED",
+   "time": 1797205500,
+   "bias": -1
+  },
+  {
+   "type": "INDICATION",
+   "time": 1797238800,
+   "bias": -1,
+   "zoneLevel": 3700.46718
+  },
+  {
+   "type": "TRIGGER",
+   "time": 1797260400,
+   "bias": -1,
+   "trade": {
+    "entry": 3682.56542,
+    "stop": 3717.5339299999996,
+    "target": 3577.659890000001
+   }
+  },
+  {
+   "type": "STOPPED",
+   "time": 1797357600,
+   "bias": -1
+  },
+  {
+   "type": "INDICATION",
+   "time": 1797411600,
+   "bias": -1,
+   "zoneLevel": 3671.07195
   },
   {
    "type": "INDICATION",
    "time": 1797429600,
    "bias": -1,
-   "broken": 3654.13173,
-   "leg": 3726.08391,
-   "ext": 3626.60477,
-   "zoneLevel": 3676.3443399999996,
-   "close": 3646.85742
-  },
-  {
-   "type": "STOPPED",
-   "time": 1797429600,
-   "bias": 1,
-   "trade": {
-    "dir": 1,
-    "entry": 3766.22876,
-    "stop": 3631.08206,
-    "target": 4036.5221599999995,
-    "risk": 135.14669999999978,
-    "time": 1796403600
-   },
-   "price": 3631.08206
-  },
-  {
-   "type": "ZONE",
-   "time": 1797465600,
-   "bias": -1,
-   "zoneLevel": 3669.987855,
-   "price": 3661.20402,
-   "swing": null,
-   "leg": 3726.08391,
-   "ext": 3613.8918
+   "zoneLevel": 3646.97301
   }
  ],
- "swings": [
-  {
-   "type": "L",
-   "price": 3515.1856,
-   "time": 1795140000
-  },
-  {
-   "type": "L",
-   "price": 3503.97701,
-   "time": 1795197600
-  },
-  {
-   "type": "H",
-   "price": 3537.81929,
-   "time": 1795255200
-  },
-  {
-   "type": "L",
-   "price": 3529.18308,
-   "time": 1795255200
-  },
-  {
-   "type": "L",
-   "price": 3521.75025,
-   "time": 1795384800
-  },
-  {
-   "type": "H",
-   "price": 3689.084,
-   "time": 1795442400
-  },
-  {
-   "type": "L",
-   "price": 3426.47957,
-   "time": 1795615200
-  },
-  {
-   "type": "H",
-   "price": 3606.46278,
-   "time": 1795658400
-  },
-  {
-   "type": "H",
-   "price": 3684.86992,
-   "time": 1795759200
-  },
-  {
-   "type": "H",
-   "price": 3703.97807,
-   "time": 1795989600
-  },
-  {
-   "type": "L",
-   "price": 3588.6026,
-   "time": 1796090400
-  },
-  {
-   "type": "H",
-   "price": 3677.28175,
-   "time": 1796119200
-  },
-  {
-   "type": "L",
-   "price": 3571.30102,
-   "time": 1796176800
-  },
-  {
-   "type": "H",
-   "price": 3678.36386,
-   "time": 1796205600
-  },
-  {
-   "type": "H",
-   "price": 3776.14984,
-   "time": 1796292000
-  },
-  {
-   "type": "L",
-   "price": 3631.08206,
-   "time": 1796364000
-  },
-  {
-   "type": "H",
-   "price": 3793.3389,
-   "time": 1796421600
-  },
-  {
-   "type": "H",
-   "price": 3823.64704,
-   "time": 1796594400
-  },
-  {
-   "type": "L",
-   "price": 3747.70024,
-   "time": 1796652000
-  },
-  {
-   "type": "H",
-   "price": 3795.35449,
-   "time": 1796680800
-  },
-  {
-   "type": "H",
-   "price": 3798.81477,
-   "time": 1796738400
-  },
-  {
-   "type": "L",
-   "price": 3736.97956,
-   "time": 1796781600
-  },
-  {
-   "type": "H",
-   "price": 3852.46272,
-   "time": 1796839200
-  },
-  {
-   "type": "L",
-   "price": 3720.33084,
-   "time": 1796839200
-  },
-  {
-   "type": "L",
-   "price": 3642.58915,
-   "time": 1796954400
-  },
-  {
-   "type": "H",
-   "price": 3739.51962,
-   "time": 1796983200
-  },
-  {
-   "type": "H",
-   "price": 3749.84553,
-   "time": 1797199200
-  },
-  {
-   "type": "L",
-   "price": 3654.13173,
-   "time": 1797256800
-  },
-  {
-   "type": "H",
-   "price": 3726.08391,
-   "time": 1797357600
-  },
-  {
-   "type": "L",
-   "price": 3613.8918,
-   "time": 1797429600
-  }
- ],
+ "swings": [],
  "h4": [
   [
    1794607200,
