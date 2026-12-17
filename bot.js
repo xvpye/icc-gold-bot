@@ -28,6 +28,9 @@ const CFG = {
   // Telegram voice call on BUY/SELL triggers, through CallMeBot (send /start to @CallMeBot_txtbot first)
   callUser: env('TELEGRAM_CALL_USER'), // your Telegram @username
   callOnlyFiltered: env('CALL_ONLY_FILTERED', 'false') === 'true',
+  // position sizing shown in entry alerts
+  accountSize: +env('ACCOUNT_SIZE', '0'), // account balance in $ (GitHub variable). 0 = show sizing per $100 risked
+  riskPct: +env('RISK_PCT', '1'), // % of the account to risk per trade
   // real phone call through Twilio
   twSid: env('TWILIO_ACCOUNT_SID'),
   twToken: env('TWILIO_AUTH_TOKEN'),
@@ -150,6 +153,17 @@ function writeIfChanged(file, obj) {
 
 const scoreLine = (s) => (s.trades ? `Forward test: ${s.trades} trades, ${s.wins}W ${s.losses}L (${s.winRate}%), ${s.totalR >= 0 ? '+' : ''}${s.totalR}R` : 'Forward test: no closed trades yet');
 
+// How big to trade so that hitting the stop loses exactly the planned amount. Gold: 1 standard lot = 100 oz, 0.01 lot = 1 oz.
+function sizing(entry, stop) {
+  const perOz = Math.abs(entry - stop);
+  if (!(perOz > 0)) return '';
+  const riskUsd = CFG.accountSize > 0 ? CFG.accountSize * CFG.riskPct / 100 : 100;
+  const oz = riskUsd / perOz;
+  const lots = Math.floor(oz) / 100; // round DOWN so you never risk more than planned
+  const head = CFG.accountSize > 0 ? `Size for ${CFG.riskPct}% of $${CFG.accountSize.toLocaleString('en-US')} = $${riskUsd.toFixed(0)} risk` : 'Size per $100 risked (set ACCOUNT_SIZE to get your exact size)';
+  return `\n${head}:\n• ${oz.toFixed(2)} oz → ${lots >= 0.01 ? `${lots.toFixed(2)} lots (risks $${(lots * 100 * perOz).toFixed(0)} at that size)` : 'smaller than 0.01 lot: SKIP or risk more'}\n• Stop is $${perOz.toFixed(2)}/oz away; target $${(3 * perOz).toFixed(2)}/oz (≈ $${(riskUsd * 3).toFixed(0)} win)`;
+}
+
 function statusLine(st, lastClose) {
   if (st.openTrade) {
     const t = st.openTrade;
@@ -210,7 +224,7 @@ function statusLine(st, lastClose) {
       if (e.type === 'SETUP') {
         await notify(`${SYMBOL} new 1H ${side} setup`, `1H closed ${e.dir === -1 ? 'below' : 'above'} ${f2(e.level)}. Leg start ${f2(e.legStart)}.\nNow wait for the pullback, then a 15m trigger. Daily trend ${ss.dirD === e.dir ? 'agrees ✅' : 'against ❌ (no trade unless it flips)'}.`);
       } else if (e.type === 'ENTRY') {
-        await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
+        await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)${sizing(e.entry, e.stop)}\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
         await call(`Gold ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Check Telegram.`);
       } else {
         const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'TRAIL_EXIT' ? 'closed on trail' : 'stopped out ❌';
