@@ -1,15 +1,15 @@
 {
  "symbol": "XAUUSD",
  "source": "Twelve Data",
- "asOf": 1797541200,
- "lastClose": 3704.85974,
+ "asOf": 1797542100,
+ "lastClose": 3699.73641,
  "state": {
   "bias": 1,
   "leg": 3670.67816,
   "ext": 3719.87962,
   "zoneLevel": 3697.67786,
   "zoneReached": true,
-  "corrExt": 3703.7037,
+  "corrExt": 3699.27958,
   "triggerLevel": 3716.47928,
   "dailyTrend": -1,
   "trend4h": -1,
