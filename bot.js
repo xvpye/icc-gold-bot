@@ -43,7 +43,8 @@ const CFG = {
 const SYMBOL = CFG.instrument.replace('_', '');
 const S = require('./sci');
 const A = require('./asian.js');
-const { clean } = require('./clean.js'); // second strategy: Asian-range breakout into London
+const { clean } = require('./clean.js');
+const T = require('./turtle.js'); // third strategy: Turtle breakout on 4h bars // second strategy: Asian-range breakout into London
 // Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
 // 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
 const SCI_OPT = { n1h: 3, n4h: 2, n15: 2, align4h: false, dailyTrend: true, session: [180, 720], tpMode: 3, minRR: 1, live: true };
@@ -197,13 +198,13 @@ function sizing(entry, stop, rr = 3, fit = false) {
     const margin = notional / lev;
     const moveToWipe = (margin / oz); // $/oz move that would eat the posted margin (liquidation comes a bit before this)
     const warn = shrunk || (need > CFG.maxLev ? `\n⚠️ Needs ${need.toFixed(1)}x, above your ${CFG.maxLev}x cap: SKIP this one.` : '');
-    return `\nKalshi GOLDPERP order (${CFG.riskPct}% of $${acct} = $${riskUsd.toFixed(2)} risk):\n• ${entry > stop ? 'BUY / long' : 'SELL / short'} ${oz.toFixed(3)} oz (≈ $${notional.toFixed(0)} of gold)\n• Leverage: ${lev}x → about $${margin.toFixed(0)} margin\n• Stop-loss ${f2(stop)} (−$${(oz * perOz).toFixed(2)}), take-profit at the target (+$${(oz * perOz * rr).toFixed(2)})\n• Liquidation is about $${moveToWipe.toFixed(0)}/oz away vs your $${perOz.toFixed(0)}/oz stop, so the stop hits first${warn}`;
+    return `\nKalshi GOLDPERP order (${CFG.riskPct}% of $${acct} = $${riskUsd.toFixed(2)} risk):\n• ${entry > stop ? 'BUY / long' : 'SELL / short'} ${oz.toFixed(3)} oz (≈ $${notional.toFixed(0)} of gold)\n• Leverage: ${lev}x → about $${margin.toFixed(0)} margin\n• Stop-loss ${f2(stop)} (−$${(oz * perOz).toFixed(2)}), ${rr ? `take-profit at the target (+$${(oz * perOz * rr).toFixed(2)})` : 'NO take-profit: the bot calls you when it is time to exit'}\n• Liquidation is about $${moveToWipe.toFixed(0)}/oz away vs your $${perOz.toFixed(0)}/oz stop, so the stop hits first${warn}`;
   }
   const riskUsd = CFG.accountSize > 0 ? CFG.accountSize * CFG.riskPct / 100 : 100;
   const oz = riskUsd / perOz;
   const lots = Math.floor(oz) / 100; // round DOWN so you never risk more than planned
   const head = CFG.accountSize > 0 ? `Size for ${CFG.riskPct}% of $${CFG.accountSize.toLocaleString('en-US')} = $${riskUsd.toFixed(0)} risk` : 'Size per $100 risked (set ACCOUNT_SIZE to get your exact size)';
-  return `\n${head}:\n• ${oz.toFixed(2)} oz → ${lots >= 0.01 ? `${lots.toFixed(2)} lots (risks $${(lots * 100 * perOz).toFixed(0)} at that size)` : 'smaller than 0.01 lot: SKIP or risk more'}\n• Stop is $${perOz.toFixed(2)}/oz away; target $${(rr * perOz).toFixed(2)}/oz (≈ $${(riskUsd * rr).toFixed(0)} win)`;
+  return `\n${head}:\n• ${oz.toFixed(2)} oz → ${lots >= 0.01 ? `${lots.toFixed(2)} lots (risks $${(lots * 100 * perOz).toFixed(0)} at that size)` : 'smaller than 0.01 lot: SKIP or risk more'}\n• Stop is $${perOz.toFixed(2)}/oz away; ${rr ? `target $${(rr * perOz).toFixed(2)}/oz (≈ $${(riskUsd * rr).toFixed(0)} win)` : 'no fixed target: the bot calls the exit'}`;
 }
 
 function statusLine(st, lastClose) {
@@ -306,6 +307,32 @@ function statusLine(st, lastClose) {
     if (firstAsia) await notify(`${SYMBOL} bot: Asian-range strategy added`, `Second signal type, with calls. Range 7 PM-2 AM ET; trades a 15m close outside it from 2 AM to noon, daily trend only; stop at the range middle, target 1R, out by noon.\n${asiaStatus()}`);
     state.asianLast = Math.max(aLast, ...asia.events.map((e) => e.time), 0);
 
+    // ---- Strategy 3: Turtle breakout on 4h bars (20-bar breakout, 2N stop, 10-bar exit, no target) ----
+    const turtle = T.run(m15);
+    const tp = turtle.state.pos, tl = turtle.state.levels || {};
+    if (!state.turtleStartedAt) state.turtleStartedAt = nowSec;
+    const turtleScore = D.score(turtle.trades.filter((x) => x.t >= state.turtleStartedAt).map((x) => ({ result: x.R > 0 ? 'win' : 'loss', R: Math.round(x.R * 100) / 100 })));
+    const turtleLine = (sc) => (sc.trades ? `Turtle forward test: ${sc.trades} trades, ${sc.wins}W ${sc.losses}L, ${sc.totalR >= 0 ? '+' : ''}${sc.totalR}R` : 'Turtle forward test: no closed trades yet');
+    const turtleStatus = () => (tp
+      ? `Turtle: ${tp.dir === 1 ? 'LONG' : 'SHORT'} open since ${etTime(tp.t)} ET from ${f2(tp.entry)}, stop ${f2(tp.stop)}, exit if price goes ${tp.dir === 1 ? 'below ' + f2(tl.xlo) : 'above ' + f2(tl.xhi)} (10-bar channel, moves every 4h).`
+      : `Turtle: flat. Buy if price goes above ${f2(tl.hi)}, sell if below ${f2(tl.lo)} (20-bar channel, updates every 4h).`);
+    const firstTurtle = state.turtleLast == null;
+    const tLast = firstTurtle ? Math.max(0, ...turtle.events.map((e) => e.time)) : state.turtleLast;
+    for (const e of turtle.events.filter((x) => x.time > tLast)) {
+      const side = e.dir === -1 ? 'SELL' : 'BUY';
+      if (e.type === 'ENTRY') {
+        await notify(`🐢 ${SYMBOL} TURTLE ${side} NOW`, `Broke the 20-bar 4h ${e.dir === 1 ? 'high' : 'low'} ${f2(e.level)}. Last price ${f2(e.lastPrice)}.\nEntry ≈ ${f2(e.entry)}\nStop ${f2(e.stop)} (2 x ATR = $${f2(e.risk)}/oz)\nNo target: hold until the bot calls the exit (opposite 10-bar break). Usually days, sometimes weeks.${sizing(e.entry, e.stop, null, true)}\nNote: this can be held over weekends; check Kalshi funding.\nNot financial advice.`);
+        await call(`Gold turtle ${side.toLowerCase()} signal now. Entry about ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. No target, hold until the bot calls the exit. Check Telegram.`);
+      } else if (e.type === 'CHANNEL_EXIT') {
+        await notify(`🐢 ${SYMBOL} TURTLE EXIT: close your ${side} now`, `Price broke the 10-bar ${e.dir === 1 ? 'low' : 'high'} ${f2(e.level)}. Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}`);
+        await call(`Gold turtle exit. Close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}. Check Telegram.`);
+      } else if (e.type === 'STOP') {
+        await notify(`🐢 ${SYMBOL} TURTLE ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}`);
+      }
+    }
+    if (firstTurtle) await notify(`${SYMBOL} bot: Turtle strategy added (live, with calls)`, `4h bars: enter on a break of the last 20 bars' high/low, stop 2 x ATR, exit on the opposite 10-bar break, no target. Backtest (3y, weekend-cleaned): 202 trades, 39% wins, +54R, worst drawdown -8R.\n${turtleStatus()}${tp ? '\nThat trade started before today, so wait for the next fresh signal instead of chasing it.' : ''}`);
+    state.turtleLast = Math.max(tLast, ...turtle.events.map((e) => e.time), 0);
+
     // recovered after an error
     if (state.lastError) {
       await notify(`${SYMBOL} ICC bot is working again`, statusLine(st, lastClose));
@@ -316,7 +343,7 @@ function statusLine(st, lastClose) {
     // daily check-in, Monday-Friday after CHECKIN_HOUR New York time
     const n = D.ny(nowSec);
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
-      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\n${asiaStatus()}\n${asiaLine(asiaScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
+      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\n${asiaStatus()}\n${asiaLine(asiaScore)}\n${turtleStatus()}\n${turtleLine(turtleScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
     }
 
@@ -328,7 +355,7 @@ function statusLine(st, lastClose) {
       const riskUsd = (CFG.accountSize > 0 ? CFG.accountSize : 200) * CFG.riskPct / 100;
       const upcoming = news.filter((e) => e.t > nowSec && e.t < nowSec + 7 * 86400).slice(0, 8);
       const lines = wk.map((t) => `• ${etTime(t.time)} ${t.dir === -1 ? 'SELL' : 'BUY'} ${f2(t.entry)} → ${t.result === 'win' ? 'target' : 'stop'} (${t.R >= 0 ? '+' : ''}${t.R}R)`).join('\n');
-      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\n${asiaLine(asiaScore)} (Asian-range backtest: ~10 trades/month, ~58% wins, ~+0.11R per trade)\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
+      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\n${asiaLine(asiaScore)} (Asian-range backtest: ~10 trades/month, ~58% wins, ~+0.11R per trade)\n${turtleLine(turtleScore)} (Turtle backtest: ~5-6 trades/month, ~39% wins, ~+0.27R per trade)\n${turtleStatus()}\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
       state.lastWeekly = n.date;
     }
 
@@ -349,7 +376,7 @@ function statusLine(st, lastClose) {
       swings: [],
       h4: h4.slice(-200), h1: h1.slice(-500),
     });
-    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. ${asiaStatus()} State:`, JSON.stringify(st));
+    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. ${asiaStatus()} ${turtleStatus()} State:`, JSON.stringify(st));
   } catch (err) {
     console.error(err);
     const msg = String(err.message || err).slice(0, 300);
