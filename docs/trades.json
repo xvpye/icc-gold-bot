@@ -32,21 +32,21 @@
    "losses": 5,
    "open": 0,
    "winRate": 37.5,
-   "totalR": 3.89,
+   "totalR": 3.88,
    "lossStreak": 3,
    "maxDrawdownR": -3.04
   },
   "trades": [
    {
-    "time": 1794844800,
+    "time": 1794903300,
     "dir": -1,
-    "entry": 3859.63056,
+    "entry": 3866.0612,
     "stop": 3887.8046799999997,
-    "target": 3775.108200000001,
-    "risk": 28.174119999999675,
+    "target": 3800.830760000001,
+    "risk": 21.743479999999636,
     "exitTime": 1794930300,
     "result": "loss",
-    "R": -1.01,
+    "R": -1.02,
     "filters": {
      "trend": true,
      "session": true,
@@ -166,6 +166,6 @@
     }
    }
   ],
-  "from": 1793052000
+  "from": 1793052900
  }
 }
