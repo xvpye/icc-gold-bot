@@ -11,6 +11,10 @@ on:
         description: 'Send a test notification to your phone'
         type: boolean
         default: false
+      kalshi_check:
+        description: 'Only test the Kalshi connection (places no orders)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -54,4 +58,25 @@ jobs:
           RISK_PCT: ${{ vars.RISK_PCT }}
           SIZE_MODE: ${{ vars.SIZE_MODE }}
           MAX_LEVERAGE: ${{ vars.MAX_LEVERAGE }}
+          AUTO_TRADE: ${{ vars.AUTO_TRADE }}
+          KALSHI_ENV: ${{ vars.KALSHI_ENV }}
+          KALSHI_TICKER: ${{ vars.KALSHI_TICKER }}
+          MAX_DAILY_LOSS: ${{ vars.MAX_DAILY_LOSS }}
+          KALSHI_SLIPPAGE_PCT: ${{ vars.KALSHI_SLIPPAGE_PCT }}
+          KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
+          KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
+        if: ${{ !inputs.kalshi_check }}
         run: node loop.js
+
+      - name: Check Kalshi connection (no orders)
+        if: ${{ inputs.kalshi_check }}
+        env:
+          ACCOUNT_SIZE: ${{ vars.ACCOUNT_SIZE }}
+          AUTO_TRADE: ${{ vars.AUTO_TRADE }}
+          KALSHI_ENV: ${{ vars.KALSHI_ENV }}
+          KALSHI_TICKER: ${{ vars.KALSHI_TICKER }}
+          MAX_DAILY_LOSS: ${{ vars.MAX_DAILY_LOSS }}
+          KALSHI_SLIPPAGE_PCT: ${{ vars.KALSHI_SLIPPAGE_PCT }}
+          KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
+          KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
+        run: node kalshi.js check
