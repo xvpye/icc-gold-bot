@@ -277,6 +277,7 @@ function statusLine(st, lastClose) {
       } else {
         const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'TRAIL_EXIT' ? 'closed on trail' : 'stopped out ❌';
         await notify(`${SYMBOL} ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${scoreLine(fwdScore)}`);
+        await call(`Gold I C C ${side.toLowerCase()} trade ${what.replace(/[^a-zA-Z ]/g, '').trim()} at ${Math.round(e.exit)}. Check Telegram.`);
       }
     }
     if (firstSci) await notify(`${SYMBOL} bot switched to Sci's rules`, `Now: 1H structure, 15m entries, daily trend filter, 3 AM-noon ET, 3R target.\n${statusLine(st, lastClose)}`);
@@ -303,6 +304,7 @@ function statusLine(st, lastClose) {
       } else if (e.type !== 'AGAINST') {
         const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'STOP' ? 'stopped out ❌' : 'noon close ⏰ (close it now)';
         await notify(`${SYMBOL} Asian-range ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${asiaLine(asiaScore)}`);
+        await call(e.type === 'TIME_EXIT' ? `Gold Asian range. It is noon, close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}.` : `Gold Asian range ${side.toLowerCase()} trade ${e.type === 'TARGET' ? 'hit its target' : 'stopped out'} at ${Math.round(e.exit)}. Check Telegram.`);
       }
     }
     if (firstAsia) await notify(`${SYMBOL} bot: Asian-range strategy added`, `Second signal type, with calls. Range 7 PM-2 AM ET; trades a 15m close outside it from 2 AM to noon, daily trend only; stop at the range middle, target 1R, out by noon.\n${asiaStatus()}`);
@@ -329,6 +331,7 @@ function statusLine(st, lastClose) {
         await call(`Gold turtle exit. Close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}. Check Telegram.`);
       } else if (e.type === 'STOP') {
         await notify(`🐢 ${SYMBOL} TURTLE ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}`);
+        await call(`Gold turtle ${side.toLowerCase()} trade stopped out at ${Math.round(e.exit)}. Your stop-loss should have closed it. Check Telegram.`);
       }
     }
     if (firstTurtle) await notify(`${SYMBOL} bot: Turtle strategy added (live, with calls)`, `4h bars: enter on a break of the last 20 bars' high/low, stop 2 x ATR, exit on the opposite 10-bar break, no target. Backtest (3y, weekend-cleaned): 202 trades, 39% wins, +54R, worst drawdown -8R.\n${turtleStatus()}${tp ? '\nThat trade started before today, so wait for the next fresh signal instead of chasing it.' : ''}`);
@@ -355,6 +358,7 @@ function statusLine(st, lastClose) {
         await call(`Gold London momentum. It is 4 PM, close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}.`);
       } else if (e.type === 'STOP') {
         await notify(`🇬🇧 ${SYMBOL} London momentum ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${momLine(momScore)}`);
+        await call(`Gold London momentum ${side.toLowerCase()} trade stopped out at ${Math.round(e.exit)}. Your stop-loss should have closed it. Check Telegram.`);
       }
     }
     if (firstMom) await notify(`${SYMBOL} bot: London momentum added (live, with calls)`, `Every weekday at 8:00 AM ET: if gold moved the same way as the daily trend since 3:00 AM, trade that direction. Stop 3 x ATR (~$15/oz), close at 4 PM. Walk-forward test: positive in all 4 six-month periods, +71R over 2 years.\n${momStatus()}`);
