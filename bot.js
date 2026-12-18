@@ -44,7 +44,8 @@ const SYMBOL = CFG.instrument.replace('_', '');
 const S = require('./sci');
 const A = require('./asian.js');
 const { clean } = require('./clean.js');
-const T = require('./turtle.js'); // third strategy: Turtle breakout on 4h bars // second strategy: Asian-range breakout into London
+const T = require('./turtle.js'); // third strategy: Turtle breakout on 4h bars
+const M = require('./sessmom.js'); // fourth strategy: London-session momentum into NY // second strategy: Asian-range breakout into London
 // Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
 // 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
 const SCI_OPT = { n1h: 3, n4h: 2, n15: 2, align4h: false, dailyTrend: true, session: [180, 720], tpMode: 3, minRR: 1, live: true };
@@ -333,6 +334,32 @@ function statusLine(st, lastClose) {
     if (firstTurtle) await notify(`${SYMBOL} bot: Turtle strategy added (live, with calls)`, `4h bars: enter on a break of the last 20 bars' high/low, stop 2 x ATR, exit on the opposite 10-bar break, no target. Backtest (3y, weekend-cleaned): 202 trades, 39% wins, +54R, worst drawdown -8R.\n${turtleStatus()}${tp ? '\nThat trade started before today, so wait for the next fresh signal instead of chasing it.' : ''}`);
     state.turtleLast = Math.max(tLast, ...turtle.events.map((e) => e.time), 0);
 
+    // ---- Strategy 4: London momentum (3:00→8:00 ET move, with the daily trend, enter 8:00, stop 3 ATR, out 16:00) ----
+    const mom = M.run(m15, { dailySource: h1 });
+    const mt = mom.state.today || {};
+    if (!state.momStartedAt) state.momStartedAt = nowSec;
+    const momScore = D.score(mom.trades.filter((x) => x.t >= state.momStartedAt).map((x) => ({ result: x.R > 0 ? 'win' : 'loss', R: Math.round(x.R * 100) / 100 })));
+    const momLine = (sc) => (sc.trades ? `London-momentum forward test: ${sc.trades} trades, ${sc.wins}W ${sc.losses}L, ${sc.totalR >= 0 ? '+' : ''}${sc.totalR}R` : 'London-momentum forward test: no closed trades yet');
+    const momStatus = () => `London momentum: ${mt.status || 'n/a'}${mt.open != null ? ` (3 AM open ${f2(mt.open)})` : ''}; daily trend ${mt.trend === 1 ? 'up' : mt.trend === -1 ? 'down' : '?'}.`;
+    const firstMom = state.momLast == null;
+    const mLast = firstMom ? Math.max(0, ...mom.events.map((e) => e.time)) : state.momLast;
+    for (const e of mom.events.filter((x) => x.time > mLast)) {
+      const side = e.dir === -1 ? 'SELL' : 'BUY';
+      if (e.type === 'ENTRY' && nearNews(news, e.time).length) {
+        await notify(`⚠️ ${SYMBOL} London-momentum ${side} SKIPPED (news)`, `Signal at ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${nearNews(news, e.time).map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nNo trade, no call.`);
+      } else if (e.type === 'ENTRY') {
+        await notify(`🇬🇧 ${SYMBOL} LONDON MOMENTUM ${side} NOW`, `Gold moved ${e.dir === 1 ? 'UP' : 'DOWN'} from ${f2(e.open)} (3 AM) to ${f2(e.entry)} (8 AM), same as the daily trend.\nEntry ${f2(e.entry)}\nStop ${f2(e.stop)} (3 x ATR = $${f2(e.risk)}/oz)\nNo target: close at 4:00 PM ET (the bot calls you).${sizing(e.entry, e.stop, null, true)}\nNot financial advice.`);
+        await call(`Gold London momentum ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Close at 4 PM. Check Telegram.`);
+      } else if (e.type === 'TIME_EXIT') {
+        await notify(`🇬🇧 ${SYMBOL} London momentum: CLOSE your ${side} now (4 PM)`, `Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${momLine(momScore)}`);
+        await call(`Gold London momentum. It is 4 PM, close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}.`);
+      } else if (e.type === 'STOP') {
+        await notify(`🇬🇧 ${SYMBOL} London momentum ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${momLine(momScore)}`);
+      }
+    }
+    if (firstMom) await notify(`${SYMBOL} bot: London momentum added (live, with calls)`, `Every weekday at 8:00 AM ET: if gold moved the same way as the daily trend since 3:00 AM, trade that direction. Stop 3 x ATR (~$15/oz), close at 4 PM. Walk-forward test: positive in all 4 six-month periods, +71R over 2 years.\n${momStatus()}`);
+    state.momLast = Math.max(mLast, ...mom.events.map((e) => e.time), 0);
+
     // recovered after an error
     if (state.lastError) {
       await notify(`${SYMBOL} ICC bot is working again`, statusLine(st, lastClose));
@@ -343,7 +370,7 @@ function statusLine(st, lastClose) {
     // daily check-in, Monday-Friday after CHECKIN_HOUR New York time
     const n = D.ny(nowSec);
     if (!['Sat', 'Sun'].includes(n.weekday) && n.hour >= CFG.checkinHour && state.lastCheckin !== n.date) {
-      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\n${asiaStatus()}\n${asiaLine(asiaScore)}\n${turtleStatus()}\n${turtleLine(turtleScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
+      await notify(`${SYMBOL} ICC daily check-in`, `${statusLine(st, lastClose)}\nDaily trend: ${ss.dirD === 1 ? 'up' : ss.dirD === -1 ? 'down' : 'unknown'}${st.bias !== 0 ? (ss.dirD === st.bias ? ' (agrees with the setup ✅)' : ' (against the setup ❌)') : ''}\n${scoreLine(fwdScore)}\n${asiaStatus()}\n${asiaLine(asiaScore)}\n${turtleStatus()}\n${turtleLine(turtleScore)}\n${momStatus()}\n${momLine(momScore)}\nChart: https://${process.env.GITHUB_REPOSITORY_OWNER || 'you'}.github.io/${(process.env.GITHUB_REPOSITORY || '/icc-gold-bot').split('/')[1]}/`);
       state.lastCheckin = n.date;
     }
 
@@ -355,7 +382,7 @@ function statusLine(st, lastClose) {
       const riskUsd = (CFG.accountSize > 0 ? CFG.accountSize : 200) * CFG.riskPct / 100;
       const upcoming = news.filter((e) => e.t > nowSec && e.t < nowSec + 7 * 86400).slice(0, 8);
       const lines = wk.map((t) => `• ${etTime(t.time)} ${t.dir === -1 ? 'SELL' : 'BUY'} ${f2(t.entry)} → ${t.result === 'win' ? 'target' : 'stop'} (${t.R >= 0 ? '+' : ''}${t.R}R)`).join('\n');
-      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\n${asiaLine(asiaScore)} (Asian-range backtest: ~10 trades/month, ~58% wins, ~+0.11R per trade)\n${turtleLine(turtleScore)} (Turtle backtest: ~5-6 trades/month, ~39% wins, ~+0.27R per trade)\n${turtleStatus()}\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
+      await notify(`${SYMBOL} weekly report`, `This week: ${ws.trades ? `${ws.trades} trades, ${ws.wins}W ${ws.losses}L, ${ws.totalR >= 0 ? '+' : ''}${ws.totalR}R (≈ ${ws.totalR >= 0 ? '+' : '−'}$${Math.abs(ws.totalR * riskUsd).toFixed(0)} at ${CFG.riskPct}% risk)` : 'no trades'}${lines ? '\n' + lines : ''}\n${scoreLine(fwdScore)} (since the bot started)\nBacktest expectation: ~5 trades/month, ~1 win in 3, about +0.37R per trade on average.\n${asiaLine(asiaScore)} (Asian-range backtest: ~10 trades/month, ~58% wins, ~+0.11R per trade)\n${turtleLine(turtleScore)} (Turtle backtest: ~5-6 trades/month, ~39% wins, ~+0.27R per trade)\n${turtleStatus()}\n${momLine(momScore)} (London-momentum backtest: ~10 trades/month, ~41% wins, ~+0.18R per trade)\nNow: ${statusLine(st, lastClose)}\nHigh-impact USD news next week:\n${upcoming.length ? upcoming.map((e) => `• ${etTime(e.t)} ET — ${e.title}`).join('\n') : '• none listed yet'}`);
       state.lastWeekly = n.date;
     }
 
@@ -376,7 +403,7 @@ function statusLine(st, lastClose) {
       swings: [],
       h4: h4.slice(-200), h1: h1.slice(-500),
     });
-    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. ${asiaStatus()} ${turtleStatus()} State:`, JSON.stringify(st));
+    console.log(`Done. ${fresh.length} new event(s). ${scoreLine(fwdScore)}. ${asiaStatus()} ${turtleStatus()} ${momStatus()} State:`, JSON.stringify(st));
   } catch (err) {
     console.error(err);
     const msg = String(err.message || err).slice(0, 300);
