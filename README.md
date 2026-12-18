@@ -4,7 +4,7 @@ Watches gold (XAU/USD) every 5 minutes for the ICC setup (4H indication → 1H 5
 
 **Alerts you get:** new 4H indication · price in the 50% zone · SELL/BUY TRIGGER (entry, stop, 2R target) · 2R target hit · stop hit · setup invalidated.
 
-Analysis only. It never places trades. Not financial advice.
+Alerts only, unless you turn on **auto-trading** below: then it also places the trades on Kalshi GOLDPERP. Not financial advice.
 
 ---
 
@@ -53,6 +53,28 @@ After that it runs by itself every 5 minutes. GitHub sometimes delays scheduled 
 
 ---
 
+## Auto-trading on Kalshi (optional, real money)
+When on, every BUY/SELL signal from all four strategies is also placed as a real order on Kalshi perpetual futures, and the exits are closed for you. Off until you set `AUTO_TRADE` to `on`.
+
+What it does on each signal:
+- Only one position at a time (Kalshi nets everything on one ticker). Signals that come while a position is open are skipped and the alert says so.
+- Sizing is the same as the alerts: `RISK_PCT` of your account (the smaller of `ACCOUNT_SIZE` and your real Kalshi equity), capped by `MAX_LEVERAGE`.
+- Entry is a limit order at the latest price ± `KALSHI_SLIPPAGE_PCT` (default 0.3%) that fills now or cancels, so it can't fill far from the signal.
+- Right after the fill it puts the stop-loss (and the take-profit for ICC and Asian-range) on Kalshi itself, so it is protected even if GitHub is down. If Kalshi refuses the stop, it closes the position at once and alerts you.
+- Turtle channel exits, the Asian-range noon close and the London 4 PM close are sent as close-only orders.
+- **Daily loss limit:** once your Kalshi equity is `MAX_DAILY_LOSS` dollars below where it started that New York day, no new trades until tomorrow. It will not trade at all if this is not set.
+- Signals older than about 35 minutes (late GitHub runs) are skipped.
+- Every alert gets a 🤖 line saying what was done, or 🚨 if something needs you.
+
+Setup:
+1. Kalshi → **Account & security → API keys → Create key**. Save the private key file it downloads.
+2. Repo **Secrets**: `KALSHI_API_KEY_ID` (the key ID) and `KALSHI_PRIVATE_KEY` (open the key file in a text editor and paste all of it, including the BEGIN/END lines).
+3. Repo **Variables**: `MAX_DAILY_LOSS` (dollars, e.g. `25`), `SIZE_MODE` = `kalshi`, and check `RISK_PCT`, `ACCOUNT_SIZE`, `MAX_LEVERAGE`.
+4. **Actions → ICC gold alerts → Run workflow**, tick **Only test the Kalshi connection**. The log shows your equity, open position and the gold market's contract size; no orders. If it says the market name is wrong, set the `KALSHI_TICKER` variable to the name it lists.
+5. Set the variable `AUTO_TRADE` = `on`. To stop all trading, set it to `off` (open positions keep their Kalshi stop-loss; close them in Kalshi if you want out).
+
+Optional variables: `KALSHI_ENV` = `demo` to use Kalshi's demo exchange (needs a demo API key), `KALSHI_SLIPPAGE_PCT`.
+
 ## Settings (optional)
 Repo → Settings → Secrets and variables → Actions → **Variables** tab:
 
@@ -73,5 +95,6 @@ The rules themselves (50% zone, 2R target, swing sizes) are at the top of `engin
 ## Files
 - `engine.js` – the ICC rules (same logic as the TradingView indicator and the backtest).
 - `bot.js` – gets prices, runs the rules, sends alerts, writes `docs/data.json`.
+- `kalshi.js` – places the trades on Kalshi when `AUTO_TRADE` is on (`node kalshi.js check` tests the connection).
 - `.github/workflows/icc-alerts.yml` – runs the bot every 5 minutes.
 - `docs/index.html` – your chart.

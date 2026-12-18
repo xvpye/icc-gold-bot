@@ -45,6 +45,7 @@ const S = require('./sci');
 const A = require('./asian.js');
 const { clean } = require('./clean.js');
 const T = require('./turtle.js'); // third strategy: Turtle breakout on 4h bars
+const KX = require('./kalshi.js'); // places the signals as real Kalshi GOLDPERP orders when AUTO_TRADE=on
 const M = require('./sessmom.js'); // fourth strategy: London-session momentum into NY // second strategy: Asian-range breakout into London
 // Sci's course rules, with the settings that did best on the 2024-2025 training data (see SCI_BACKTEST.md):
 // 1H structure (3-bar swings), 15m trigger, daily trend must agree, entries 3 AM-noon ET, target 3R.
@@ -272,11 +273,13 @@ function statusLine(st, lastClose) {
         const n = nearNews(news, e.time);
         await notify(`⚠️ ${SYMBOL} ${side} signal SKIPPED (news)`, `Entry ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${n.map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nSci stays out around big news, so no trade and no call. The bot still tracks it on paper.`);
       } else if (e.type === 'ENTRY') {
-        await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)${sizing(e.entry, e.stop)}\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
+        const auto = await KX.onEntry('icc', e, { fit: false, target: true }, state, lastClose, nowSec);
+        await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)${sizing(e.entry, e.stop)}${auto}\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
         await call(`Gold ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Check Telegram.`);
       } else {
         const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'TRAIL_EXIT' ? 'closed on trail' : 'stopped out ❌';
-        await notify(`${SYMBOL} ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${scoreLine(fwdScore)}`);
+        const auto = await KX.onExit('icc', e, state, lastClose);
+        await notify(`${SYMBOL} ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${scoreLine(fwdScore)}${auto}`);
         await call(`Gold I C C ${side.toLowerCase()} trade ${what.replace(/[^a-zA-Z ]/g, '').trim()} at ${Math.round(e.exit)}. Check Telegram.`);
       }
     }
@@ -299,11 +302,13 @@ function statusLine(st, lastClose) {
         const n2 = nearNews(news, e.time);
         await notify(`⚠️ ${SYMBOL} Asian-range ${side} SKIPPED (news)`, `Breakout at ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${n2.map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nNo trade, no call.`);
       } else if (e.type === 'ENTRY') {
-        await notify(`🌏 ${SYMBOL} ASIAN-RANGE ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (middle of the range, risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (1R)\nIf neither hits, close at 12:00 noon ET.${sizing(e.entry, e.stop, 1, true)}\nWhy: 15m close ${e.dir === 1 ? 'above' : 'below'} the 7 PM-2 AM range (${f2(e.lo)}–${f2(e.hi)}), daily trend agrees.\nNot financial advice.`);
+        const auto = await KX.onEntry('asian', e, { fit: true, target: true }, state, lastClose, nowSec);
+        await notify(`🌏 ${SYMBOL} ASIAN-RANGE ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (middle of the range, risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (1R)\nIf neither hits, close at 12:00 noon ET.${sizing(e.entry, e.stop, 1, true)}${auto}\nWhy: 15m close ${e.dir === 1 ? 'above' : 'below'} the 7 PM-2 AM range (${f2(e.lo)}–${f2(e.hi)}), daily trend agrees.\nNot financial advice.`);
         await call(`Gold Asian range ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Close by noon. Check Telegram.`);
       } else if (e.type !== 'AGAINST') {
         const what = e.type === 'TARGET' ? 'target hit ✅' : e.type === 'STOP' ? 'stopped out ❌' : 'noon close ⏰ (close it now)';
-        await notify(`${SYMBOL} Asian-range ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${asiaLine(asiaScore)}`);
+        const auto = await KX.onExit('asian', e, state, lastClose);
+        await notify(`${SYMBOL} Asian-range ${side} ${what}`, `Exit ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${asiaLine(asiaScore)}${auto}`);
         await call(e.type === 'TIME_EXIT' ? `Gold Asian range. It is noon, close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}.` : `Gold Asian range ${side.toLowerCase()} trade ${e.type === 'TARGET' ? 'hit its target' : 'stopped out'} at ${Math.round(e.exit)}. Check Telegram.`);
       }
     }
@@ -324,13 +329,16 @@ function statusLine(st, lastClose) {
     for (const e of turtle.events.filter((x) => x.time > tLast)) {
       const side = e.dir === -1 ? 'SELL' : 'BUY';
       if (e.type === 'ENTRY') {
-        await notify(`🐢 ${SYMBOL} TURTLE ${side} NOW`, `Broke the 20-bar 4h ${e.dir === 1 ? 'high' : 'low'} ${f2(e.level)}. Last price ${f2(e.lastPrice)}.\nEntry ≈ ${f2(e.entry)}\nStop ${f2(e.stop)} (2 x ATR = $${f2(e.risk)}/oz)\nNo target: hold until the bot calls the exit (opposite 10-bar break). Usually days, sometimes weeks.${sizing(e.entry, e.stop, null, true)}\nNote: this can be held over weekends; check Kalshi funding.\nNot financial advice.`);
+        const auto = await KX.onEntry('turtle', e, { fit: true, target: false }, state, lastClose, nowSec);
+        await notify(`🐢 ${SYMBOL} TURTLE ${side} NOW`, `Broke the 20-bar 4h ${e.dir === 1 ? 'high' : 'low'} ${f2(e.level)}. Last price ${f2(e.lastPrice)}.\nEntry ≈ ${f2(e.entry)}\nStop ${f2(e.stop)} (2 x ATR = $${f2(e.risk)}/oz)\nNo target: hold until the bot calls the exit (opposite 10-bar break). Usually days, sometimes weeks.${sizing(e.entry, e.stop, null, true)}${auto}\nNote: this can be held over weekends; check Kalshi funding.\nNot financial advice.`);
         await call(`Gold turtle ${side.toLowerCase()} signal now. Entry about ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. No target, hold until the bot calls the exit. Check Telegram.`);
       } else if (e.type === 'CHANNEL_EXIT') {
-        await notify(`🐢 ${SYMBOL} TURTLE EXIT: close your ${side} now`, `Price broke the 10-bar ${e.dir === 1 ? 'low' : 'high'} ${f2(e.level)}. Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}`);
+        const auto = await KX.onExit('turtle', e, state, lastClose);
+        await notify(`🐢 ${SYMBOL} TURTLE EXIT: close your ${side} now`, `Price broke the 10-bar ${e.dir === 1 ? 'low' : 'high'} ${f2(e.level)}. Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}${auto}`);
         await call(`Gold turtle exit. Close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}. Check Telegram.`);
       } else if (e.type === 'STOP') {
-        await notify(`🐢 ${SYMBOL} TURTLE ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}`);
+        const auto = await KX.onExit('turtle', e, state, lastClose);
+        await notify(`🐢 ${SYMBOL} TURTLE ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${turtleLine(turtleScore)}${auto}`);
         await call(`Gold turtle ${side.toLowerCase()} trade stopped out at ${Math.round(e.exit)}. Your stop-loss should have closed it. Check Telegram.`);
       }
     }
@@ -351,13 +359,16 @@ function statusLine(st, lastClose) {
       if (e.type === 'ENTRY' && nearNews(news, e.time).length) {
         await notify(`⚠️ ${SYMBOL} London-momentum ${side} SKIPPED (news)`, `Signal at ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${nearNews(news, e.time).map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nNo trade, no call.`);
       } else if (e.type === 'ENTRY') {
-        await notify(`🇬🇧 ${SYMBOL} LONDON MOMENTUM ${side} NOW`, `Gold moved ${e.dir === 1 ? 'UP' : 'DOWN'} from ${f2(e.open)} (3 AM) to ${f2(e.entry)} (8 AM), same as the daily trend.\nEntry ${f2(e.entry)}\nStop ${f2(e.stop)} (3 x ATR = $${f2(e.risk)}/oz)\nNo target: close at 4:00 PM ET (the bot calls you).${sizing(e.entry, e.stop, null, true)}\nNot financial advice.`);
+        const auto = await KX.onEntry('london', e, { fit: true, target: false }, state, lastClose, nowSec);
+        await notify(`🇬🇧 ${SYMBOL} LONDON MOMENTUM ${side} NOW`, `Gold moved ${e.dir === 1 ? 'UP' : 'DOWN'} from ${f2(e.open)} (3 AM) to ${f2(e.entry)} (8 AM), same as the daily trend.\nEntry ${f2(e.entry)}\nStop ${f2(e.stop)} (3 x ATR = $${f2(e.risk)}/oz)\nNo target: close at 4:00 PM ET (the bot calls you).${sizing(e.entry, e.stop, null, true)}${auto}\nNot financial advice.`);
         await call(`Gold London momentum ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Close at 4 PM. Check Telegram.`);
       } else if (e.type === 'TIME_EXIT') {
-        await notify(`🇬🇧 ${SYMBOL} London momentum: CLOSE your ${side} now (4 PM)`, `Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${momLine(momScore)}`);
+        const auto = await KX.onExit('london', e, state, lastClose);
+        await notify(`🇬🇧 ${SYMBOL} London momentum: CLOSE your ${side} now (4 PM)`, `Exit ≈ ${f2(e.exit)} (${e.R >= 0 ? '+' : ''}${e.R.toFixed(2)}R)\n${momLine(momScore)}${auto}`);
         await call(`Gold London momentum. It is 4 PM, close your ${side.toLowerCase()} trade now, around ${Math.round(e.exit)}.`);
       } else if (e.type === 'STOP') {
-        await notify(`🇬🇧 ${SYMBOL} London momentum ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${momLine(momScore)}`);
+        const auto = await KX.onExit('london', e, state, lastClose);
+        await notify(`🇬🇧 ${SYMBOL} London momentum ${side} stopped out ❌`, `Exit ${f2(e.exit)} (${e.R.toFixed(2)}R)\n${momLine(momScore)}${auto}`);
         await call(`Gold London momentum ${side.toLowerCase()} trade stopped out at ${Math.round(e.exit)}. Your stop-loss should have closed it. Check Telegram.`);
       }
     }
