@@ -6,23 +6,15 @@
  "sciStartedAt": 1797493934,
  "sciLast": 1797588000,
  "news": {
-  "fetchedAt": 1797738345,
+  "fetchedAt": 1797752745,
   "events": [
    {
-    "t": 1797341400,
-    "title": "Core PPI m/m"
+    "t": 1798032600,
+    "title": "Core PCE Price Index m/m"
    },
    {
-    "t": 1797341400,
-    "title": "PPI m/m"
-   },
-   {
-    "t": 1797427800,
-    "title": "Core Retail Sales m/m"
-   },
-   {
-    "t": 1797427800,
-    "title": "Retail Sales m/m"
+    "t": 1798032600,
+    "title": "Final GDP q/q"
    }
   ]
  },
