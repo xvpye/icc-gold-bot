@@ -1,0 +1,80 @@
+name: Encrypted gold fills
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * *'
+permissions:
+  contents: write
+concurrency: gold-journal-only
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read primary gold fills and seal for local journal
+        env:
+          KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
+          PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
+          ENVIRONMENT: ${{ vars.KALSHI_ENV }}
+          TICKER: ${{ vars.KALSHI_TICKER }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          const c = require('node:crypto'), fs = require('node:fs'), env = process.env
+          async function run() {
+            const ticker = env.TICKER || 'KXGOLDPERP'
+            if (ticker !== 'KXGOLDPERP' || (env.ENVIRONMENT || 'live') !== 'live') throw Error()
+            const key = c.createPrivateKey(env.PRIVATE_KEY.replace(/\\n/g,'\n').trim())
+            const path = '/trade-api/v2/margin/fills'
+            const fills = new Map(), seen = new Set()
+            let cursor = ''
+            do {
+              if (seen.has(cursor) || seen.size >= 200) throw Error()
+              seen.add(cursor)
+              const ts = String(Date.now())
+              const sig = c.sign(key.asymmetricKeyType === 'ed25519' ? null : 'sha256', Buffer.from(ts+'GET'+path),
+                key.asymmetricKeyType === 'ed25519' ? key : {key,padding:c.constants.RSA_PKCS1_PSS_PADDING,saltLength:32})
+              const query = new URLSearchParams({subaccount:'0',limit:'1000'})
+              if (cursor) query.set('cursor',cursor)
+              const r = await fetch('https://external-api.kalshi.com'+path+'?'+query,{
+                method:'GET',redirect:'error',signal:AbortSignal.timeout(20000),headers:{
+                  'KALSHI-ACCESS-KEY':env.KEY_ID.trim(),'KALSHI-ACCESS-TIMESTAMP':ts,'KALSHI-ACCESS-SIGNATURE':sig.toString('base64')}})
+              if (!r.ok) { console.error('Read status',r.status); throw Error() }
+              const page = await r.json()
+              if (!Array.isArray(page.fills) || typeof page.cursor !== 'string') throw Error()
+              cursor = page.cursor
+              for (const x of page.fills) {
+                if (x.ticker !== ticker) continue
+                const {fill_id,side,count,price,fees,realized_pnl,created_time,is_taker} = x
+                if (!fill_id || !['bid','ask'].includes(side) || !Number.isFinite(Date.parse(created_time)) ||
+                    ![count,price,fees,realized_pnl].every(v=>typeof v==='string' && /^-?\d+(\.\d+)?$/.test(v))) throw Error()
+                fills.set(fill_id,{fill_id,side,count,price,fees,realized_pnl,created_time,is_taker})
+              }
+            } while (cursor)
+            const pub = c.createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArDNj95u0XoEtTNOsMufqgInRoW8agOllhnlfFfk5UvZtgI88RRsBMgNprXMHManWbXVGVupjOfstKBj2mIOoRseWcCq9iipL2SLCy4idrCYZLZ4mpR+TRDqiYRrLrF7gFRkKTgrasbX9/UuDNMmkwxBYstnG4DbojGo/0X+YOlW26m4HtoKKcl86yEHCa2Lrv2IgY+YyttT1RQzv50tZmpS5hOFgPkZX0g4aL6xkwhJN4olCww+9QzwvmNsNfoELDNoWWnH7EwNRB0gnnIm7Ga+7T85UrW5riEuarBpHcmvPFEfqyn27w0Z879Ms2Acm/bfrHwIwA4NMAcjvsgtrVDL/ZZbEknfp+crr4tNd0XqVk9XMjL7mdMN6iQNZk8uTk3d51pXFjWRKn7k31dwI55QKJKQEdQMcEj6Iz1ox/HXxXlo46DsJQ4014GTHvg7N9N6G+scWahaQKb0izDR+PaN/KKyufHlGBewdBzi1ZRoK+6v2SEnQ/zdAeFgm8uNxAgMBAAE=','base64'),type:'spki',format:'der'})
+            const secret=c.randomBytes(32), iv=c.randomBytes(12), cipher=c.createCipheriv('aes-256-gcm',secret,iv)
+            const payload=Buffer.from(JSON.stringify({ticker,asOf:Date.now(),fills:[...fills.values()]}))
+            const padded=Buffer.alloc(Math.ceil(payload.length/32768)*32768,32)
+            payload.copy(padded)
+            const box=Buffer.concat([cipher.update(padded),cipher.final()])
+            const wrapped=c.publicEncrypt({key:pub,oaepHash:'sha256'},secret)
+            fs.writeFileSync('gold.enc',JSON.stringify([wrapped,iv,cipher.getAuthTag(),box].map(x=>x.toString('base64'))))
+          }
+          run().catch(()=>{console.error('No journal was published. Verify read access and response format.');process.exitCode=1})
+          NODE
+      - name: Publish ciphertext only to separate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git init -q -b gold-journal
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          if git ls-remote --exit-code origin refs/heads/gold-journal > /dev/null; then
+            git fetch --depth=1 origin refs/heads/gold-journal
+            git reset --soft FETCH_HEAD
+          fi
+          git add -- gold.enc
+          git -c user.name=gold-journal -c user.email=gold-journal@users.noreply.github.com commit -qm 'Refresh encrypted journal'
+          git push origin HEAD:refs/heads/gold-journal
