@@ -87,7 +87,12 @@ async function equity() {
 }
 async function position() {
   const j = await api('GET', `/margin/positions?ticker=${K.ticker}`);
-  const p = (j.positions || []).filter((x) => x.market_ticker === K.ticker).reduce((s, x) => s + +x.position, 0);
+  if (!Array.isArray(j.positions) || j.cursor || j.next_cursor ||
+      j.positions.some(x => !x || (x.subaccount != null && +x.subaccount !== 0) || x.market_ticker !== K.ticker ||
+        !['number','string'].includes(typeof x.position) ||
+        !/^-?\d+(?:\.\d+)?$/.test(String(x.position)) || !Number.isFinite(Number(x.position))) ||
+      j.positions.length > 1) throw new Error('Cannot verify position. Check exposure and stop manually.');
+  const p = j.positions.length ? Number(j.positions[0].position) : 0;
   return p;
 }
 
@@ -110,9 +115,11 @@ async function flatten(m, why, refGold) {
   // reduce-only IOC, priced 2% through the market: closes at the best available price, can never open or flip
   const price = toPx(m, refGold * (side === 'ask' ? 0.98 : 1.02), side === 'bid');
   const o = await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side, count: Math.abs(pos).toFixed(2), price, time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
-  try { await api('DELETE', `/margin/cross/positions/${K.ticker}/exit_trigger`); } catch (e) { /* none left */ }
+  // Never cancel a ticker-wide stop after an IOC. Even a flat read can
+  // race another entry. Kalshi tracks position_closed on position triggers.
   const left = Math.abs(await position());
-  return left > 1e-9 ? `only closed ${o.fill_count} of ${Math.abs(pos).toFixed(2)} contracts (${why}); ${left} still open` : `closed ${o.fill_count} contracts (${why})`;
+  if (left > 0) return `Incomplete close (${why}): ${left} still open. Check stop coverage immediately. No cancel requested.`;
+  return `closed ${o.fill_count} contracts (${why})`;
 }
 
 // Called by bot.js. Returns a line for the alert, or '' when trading is off.
