@@ -21,14 +21,15 @@
  "asianStartedAt": 1797538545,
  "asianLast": 1797864300,
  "turtleStartedAt": 1797544845,
- "turtleLast": 1797530400,
+ "turtleLast": 1797877800,
  "momStartedAt": 1797570945,
  "momLast": 1797858000,
  "lastWeekly": "2026-12-18",
  "kalshi": {
   "done": [
    "asian:1797841800",
-   "london:1797858000"
+   "london:1797858000",
+   "turtle:1797877800"
   ],
   "day": {
    "date": "2026-12-21",
