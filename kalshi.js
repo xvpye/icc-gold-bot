@@ -86,14 +86,19 @@ async function equity() {
   return v;
 }
 async function position() {
-  const j = await api('GET', `/margin/positions?ticker=${K.ticker}`);
-  if (!Array.isArray(j.positions) || j.cursor || j.next_cursor ||
-      j.positions.some(x => !x || (x.subaccount != null && +x.subaccount !== 0) || x.market_ticker !== K.ticker ||
-        !['number','string'].includes(typeof x.position) ||
-        !/^-?\d+(?:\.\d+)?$/.test(String(x.position)) || !Number.isFinite(Number(x.position))) ||
-      j.positions.length > 1) throw new Error('Cannot verify position. Check exposure and stop manually.');
-  const p = j.positions.length ? Number(j.positions[0].position) : 0;
-  return p;
+  // Read every page, keep only this ticker on the main account, and refuse to guess if a value is malformed.
+  let all = [], cursor = '', pages = 0;
+  do {
+    const j = await api('GET', `/margin/positions?ticker=${K.ticker}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`);
+    if (!Array.isArray(j.positions)) throw new Error('Cannot verify position: Kalshi returned no positions list. Check exposure and stop manually.');
+    all = all.concat(j.positions);
+    cursor = j.cursor || j.next_cursor || '';
+    if (j.positions.length === 0) cursor = '';
+  } while (cursor && ++pages < 20);
+  if (cursor) throw new Error('Cannot verify position: too many pages. Check exposure and stop manually.');
+  const mine = all.filter((x) => x && x.market_ticker === K.ticker && (x.subaccount == null || +x.subaccount === 0));
+  if (mine.some((x) => !/^-?\d+(?:\.\d+)?$/.test(String(x.position)))) throw new Error('Cannot verify position: unreadable size. Check exposure and stop manually.');
+  return mine.reduce((s, x) => s + Number(x.position), 0);
 }
 
 const nyDate = (t) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
