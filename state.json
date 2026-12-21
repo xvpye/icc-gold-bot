@@ -2,7 +2,7 @@
  "startedAt": 1797458101,
  "lastEventTime": 1797854400,
  "tgChat": "5109996343",
- "lastCheckin": "2026-12-18",
+ "lastCheckin": "2026-12-21",
  "sciStartedAt": 1797493934,
  "sciLast": 1797854400,
  "news": {
@@ -23,11 +23,12 @@
  "turtleStartedAt": 1797544845,
  "turtleLast": 1797530400,
  "momStartedAt": 1797570945,
- "momLast": 1797627600,
+ "momLast": 1797858000,
  "lastWeekly": "2026-12-18",
  "kalshi": {
   "done": [
-   "asian:1797841800"
+   "asian:1797841800",
+   "london:1797858000"
   ],
   "day": {
    "date": "2026-12-21",
