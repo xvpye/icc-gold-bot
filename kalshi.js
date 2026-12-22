@@ -141,11 +141,13 @@ async function sendOrder(before, body) {
 
 const nyDate = (t) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
-// Same sizing as the alerts: risk RISK_PCT of the account, capped at MAX_LEVERAGE.
+// Same dollar risk as the alerts: ACCOUNT_SIZE x RISK_PCT (200 x 2.5% = $5 per trade), even if the Kalshi balance is smaller.
+// Position size is still capped at MAX_LEVERAGE of the REAL balance, so tight-stop trades risk less than that.
+const riskUsd = (acct) => (K.accountSize > 0 ? K.accountSize : acct) * K.riskPct / 100;
 function ounces(entry, stop, fit, acct) {
   const perOz = Math.abs(entry - stop);
   if (!(perOz > 0)) return 0;
-  let oz = Math.floor((acct * K.riskPct / 100 / perOz) * 1000) / 1000;
+  let oz = Math.floor((riskUsd(acct) / perOz) * 1000) / 1000;
   if ((oz * entry) / acct > K.maxLev - 1) { if (!fit) return 0; oz = Math.floor(((acct * (K.maxLev - 1)) / entry) * 1000) / 1000; }
   return oz;
 }
@@ -218,7 +220,7 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
     }
     if (st.open) delete st.open; // flat on Kalshi: forget any old record
     const acct = K.accountSize > 0 ? Math.min(K.accountSize, eq) : eq;
-    const oz = ounces(e.entry, e.stop, opts.fit, acct);
+    const oz = ounces(e.entry, e.stop, true, acct);
     const count = oz > 0 ? toCount(m, oz) : null;
     if (!count) return `\n🤖 Auto-trade: skipped, ${oz > 0 ? 'size is below Kalshi\'s minimum' : `needs more than ${K.maxLev}x leverage`}.`;
     const long = e.dir === 1;
@@ -237,7 +239,7 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
       return `\n🚨 Auto-trade: bought/sold ${o.fill_count} contracts but Kalshi refused the stop-loss (${err.message}). ${c}. CHECK KALSHI NOW.`;
     }
     st.open = { strategy, dir: e.dir, count: o.fill_count, time: e.time };
-    return `\n🤖 Auto-trade: ${long ? 'BOUGHT' : 'SOLD'} ${o.fill_count} contracts${o.average_fill_price ? ` at ${o.average_fill_price}` : ''} on Kalshi ${K.ticker}. Stop-loss ${trig.stop_loss_price}${trig.take_profit_price ? `, take-profit ${trig.take_profit_price}` : ' (no take-profit; the bot closes it)'} placed on Kalshi.`;
+    return `\n🤖 Auto-trade: ${long ? 'BOUGHT' : 'SOLD'} ${o.fill_count} contracts${o.average_fill_price ? ` at ${o.average_fill_price}` : ''} on Kalshi ${K.ticker}. Stop-loss ${trig.stop_loss_price}${trig.take_profit_price ? `, take-profit ${trig.take_profit_price}` : ' (no take-profit; the bot closes it)'} placed on Kalshi. Risk about $${f2(Math.abs((+o.average_fill_price || toPx(m, e.entry, long)) - trig.stop_loss_price) * o.fill_count)}.`;
   } catch (err) {
     return `\n🚨 Auto-trade FAILED: ${err.message}`;
   }
@@ -268,6 +270,7 @@ if (require.main === module && process.argv[2] === 'check') {
     const m = await getMarket();
     console.log(`market ${m.ticker}: ${m.title}, contract_size ${m.contract_size}, multiplier ${m.underlying_multiplier}, tick ${m.tick_size}, min qty ${m.minimum_quantity}, fractional ${m.fractional_trading_enabled}`);
     console.log('equity $', await equity());
+    console.log(`risk per trade $${f2(riskUsd(await equity()))} max, capped at ${K.maxLev}x leverage`);
     console.log('open position (contracts):', await position());
     console.log('Connection OK. No orders were placed.');
   })().catch((e) => { console.error('CHECK FAILED:', e.message); process.exit(1); });
