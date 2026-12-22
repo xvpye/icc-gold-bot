@@ -15,6 +15,10 @@ on:
         description: 'Only test the Kalshi connection (places no orders)'
         type: boolean
         default: false
+      kalshi_demo_test:
+        description: 'Demo trade test (fake money on the Kalshi demo exchange)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -65,7 +69,7 @@ jobs:
           KALSHI_SLIPPAGE_PCT: ${{ vars.KALSHI_SLIPPAGE_PCT }}
           KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
           KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
-        if: ${{ !inputs.kalshi_check }}
+        if: ${{ !inputs.kalshi_check && !inputs.kalshi_demo_test }}
         run: node loop.js
 
       - name: Check Kalshi connection (no orders)
@@ -80,3 +84,11 @@ jobs:
           KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
           KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
         run: node kalshi.js check
+
+      - name: Demo trade test (fake money)
+        if: ${{ inputs.kalshi_demo_test }}
+        env:
+          KALSHI_ENV: demo
+          KALSHI_API_KEY_ID: ${{ secrets.KALSHI_DEMO_API_KEY_ID }}
+          KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_DEMO_PRIVATE_KEY }}
+        run: node kalshi_demo_test.js
