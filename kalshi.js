@@ -127,6 +127,29 @@ async function flatten(m, why, refGold) {
   return `closed ${o.fill_count} contracts (${why})`;
 }
 
+// Same-direction signal from a longer-running setup while a trade is open: keep ONE position and move it to the new
+// setup's stop and exit (HANDOFF_BACKTEST.md). Never adds size; trims first if the new stop would risk more than RISK_PCT.
+const HOLD = { asian: 0, london: 1, icc: 2, turtle: 3 }; // how long each setup normally holds
+async function handoff(m, strategy, e, opts, st, pos, ref, acct) {
+  const from = st.open.strategy, long = e.dir === 1, have = Math.abs(pos);
+  const keep = `Still on the ${from} plan with its stop.`;
+  if (!((ref - e.stop) * e.dir > 0)) return `\n🤖 Auto-trade: ${strategy} agrees, but price is already past its stop. ${keep}`;
+  const want = toCount(m, ounces(ref, e.stop, true, acct));
+  if (!want) return `\n🤖 Auto-trade: ${strategy} agrees, but its stop is too wide for this account. ${keep}`;
+  let left = have;
+  if (have - +want > 0.005) { // the old stop stays in place while trimming
+    await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side: long ? 'ask' : 'bid', count: (have - +want).toFixed(2), price: toPx(m, ref * (long ? 0.98 : 1.02), !long), time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
+    left = Math.abs(await position());
+    if (!(left > 0)) { delete st.open; return `\n🤖 Auto-trade: position closed while switching to ${strategy}. Now flat.`; }
+    if (left - +want > 0.005) return `\n🚨 Auto-trade: could not trim for ${strategy} (${left} contracts left, wanted ${want}). ${keep}`;
+  }
+  const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long) };
+  if (opts.target && e.tp) trig.take_profit_price = toPx(m, e.tp, !long);
+  try { await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig); } catch (err) { return `\n🚨 Auto-trade: could not move the stop for ${strategy} (${err.message}). ${keep} Check the stop on Kalshi.`; }
+  st.open = { strategy, dir: e.dir, count: left.toFixed(2), time: e.time, from };
+  return `\n🤖 Auto-trade: same move, one position. ${long ? 'Long' : 'Short'} ${left.toFixed(2)} contracts handed from ${from} to ${strategy}${left < have ? ` (trimmed from ${have.toFixed(2)})` : ''}. New stop-loss ${trig.stop_loss_price}${trig.take_profit_price ? `, take-profit ${trig.take_profit_price}` : ''}; now exits on ${strategy}'s rules.`;
+}
+
 // Called by bot.js. Returns a line for the alert, or '' when trading is off.
 async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
   if (!K.on) return '';
@@ -147,7 +170,11 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
     if (lost >= K.maxDailyLoss) return `\n🤖 Auto-trade: skipped, down $${f2(lost)} today (limit $${f2(K.maxDailyLoss)}).`;
     // one position at a time
     const pos = await position();
-    if (Math.abs(pos) > 1e-9) return `\n🤖 Auto-trade: skipped, a ${pos > 0 ? 'long' : 'short'} ${Math.abs(pos)} contract position is already open${st.open ? ` (${st.open.strategy})` : ''}.`;
+    if (Math.abs(pos) > 1e-9) {
+      const o = st.open;
+      if (o && o.dir === e.dir && Math.sign(pos) === e.dir && HOLD[strategy] > HOLD[o.strategy]) return await handoff(m, strategy, e, opts, st, pos, lastClose || e.entry, K.accountSize > 0 ? Math.min(K.accountSize, eq) : eq);
+      return `\n🤖 Auto-trade: skipped, a ${pos > 0 ? 'long' : 'short'} ${Math.abs(pos)} contract position is already open${st.open ? ` (${st.open.strategy})` : ''}.`;
+    }
     if (st.open) delete st.open; // flat on Kalshi: forget any old record
     const acct = K.accountSize > 0 ? Math.min(K.accountSize, eq) : eq;
     const oz = ounces(e.entry, e.stop, opts.fit, acct);
@@ -159,7 +186,7 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
     const o = await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side: long ? 'bid' : 'ask', count, price: limit, time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross' });
     if (!(+o.fill_count > 0)) return `\n🤖 Auto-trade: order for ${count} contracts at ${limit} did NOT fill (price moved). No position.`;
     // protect it on Kalshi right away
-    const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long), client_trigger_id: `sl-${strategy}-${e.time}`.slice(0, 64) };
+    const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long) }; // whole-position bracket: Kalshi rejects client_trigger_id here
     if (opts.target && e.tp) trig.take_profit_price = toPx(m, e.tp, !long);
     try {
       await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig);
