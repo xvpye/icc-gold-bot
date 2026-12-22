@@ -23,7 +23,7 @@
  "turtleStartedAt": 1797544845,
  "turtleLast": 1797877800,
  "momStartedAt": 1797570945,
- "momLast": 1797944400,
+ "momLast": 1797948900,
  "lastWeekly": "2026-12-18",
  "kalshi": {
   "done": [
@@ -36,12 +36,6 @@
   "day": {
    "date": "2026-12-22",
    "start": 33.464512
-  },
-  "open": {
-   "strategy": "london",
-   "dir": -1,
-   "count": "88.00",
-   "time": 1797944400
   }
  }
 }
