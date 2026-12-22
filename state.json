@@ -19,7 +19,7 @@
   ]
  },
  "asianStartedAt": 1797538545,
- "asianLast": 1797864300,
+ "asianLast": 1797931800,
  "turtleStartedAt": 1797544845,
  "turtleLast": 1797877800,
  "momStartedAt": 1797570945,
@@ -29,11 +29,18 @@
   "done": [
    "asian:1797841800",
    "london:1797858000",
-   "turtle:1797877800"
+   "turtle:1797877800",
+   "asian:1797931800"
   ],
   "day": {
-   "date": "2026-12-21",
-   "start": 31.9794
+   "date": "2026-12-22",
+   "start": 33.464512
+  },
+  "open": {
+   "strategy": "asian",
+   "dir": -1,
+   "count": "83.00",
+   "time": 1797931800
   }
  }
 }
