@@ -101,6 +101,25 @@ async function position() {
   return mine.reduce((s, x) => s + Number(x.position), 0);
 }
 
+// Kalshi's position list and stop service lag a fill by a moment (seen on the demo exchange, Dec 21): a position can
+// read as flat right after an order filled. So after every order, wait until the read matches what must be true.
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const SETTLE_MS = +env('KALSHI_SETTLE_MS', '10000');
+async function settle(done) {
+  const end = Date.now() + SETTLE_MS;
+  for (;;) { const p = await position(); if (done(p) || Date.now() >= end) return p; await nap(400); }
+}
+// Place/replace the whole-position stop; retry while Kalshi has not registered the position yet (or has a server error).
+async function putStop(trig) {
+  const end = Date.now() + SETTLE_MS;
+  for (;;) {
+    try { return await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig); } catch (err) {
+      if (!(/no open position/i.test(err.message) || err.status >= 500) || Date.now() >= end) throw err;
+      await nap(400);
+    }
+  }
+}
+
 const nyDate = (t) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
 // Same sizing as the alerts: risk RISK_PCT of the account, capped at MAX_LEVERAGE.
@@ -112,9 +131,11 @@ function ounces(entry, stop, fit, acct) {
   return oz;
 }
 
-async function flatten(m, why, refGold) {
-  const pos = await position();
-  if (Math.abs(pos) < 1e-9) return 'already flat';
+// expect: signed contracts we KNOW just filled. With it, a flat read is never trusted: the close order is sent anyway
+// (reduce-only, so it cannot open anything).
+async function flatten(m, why, refGold, expect = 0) {
+  let pos = expect ? await settle((p) => Math.abs(p) > 1e-9) : await position();
+  if (Math.abs(pos) < 1e-9) { if (!expect) return 'already flat'; pos = expect; }
   const side = pos > 0 ? 'ask' : 'bid';
   if (!(refGold > 0)) throw new Error('no reference price to close with');
   // reduce-only IOC, priced 2% through the market: closes at the best available price, can never open or flip
@@ -122,7 +143,8 @@ async function flatten(m, why, refGold) {
   const o = await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side, count: Math.abs(pos).toFixed(2), price, time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
   // Never cancel a ticker-wide stop after an IOC. Even a flat read can
   // race another entry. Kalshi tracks position_closed on position triggers.
-  const left = Math.abs(await position());
+  const left = Math.abs(await settle((p) => Math.abs(p) < 1e-9));
+  if (expect && !(+o.fill_count >= Math.abs(pos) - 0.005)) return `Incomplete close (${why}): only ${o.fill_count} of ${Math.abs(pos)} closed, still open`;
   if (left > 0) return `Incomplete close (${why}): ${left} still open. Check stop coverage immediately. No cancel requested.`;
   return `closed ${o.fill_count} contracts (${why})`;
 }
@@ -139,13 +161,13 @@ async function handoff(m, strategy, e, opts, st, pos, ref, acct) {
   let left = have;
   if (have - +want > 0.005) { // the old stop stays in place while trimming
     await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side: long ? 'ask' : 'bid', count: (have - +want).toFixed(2), price: toPx(m, ref * (long ? 0.98 : 1.02), !long), time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
-    left = Math.abs(await position());
+    left = Math.abs(await settle((p) => Math.abs(p) <= +want + 0.005));
     if (!(left > 0)) { delete st.open; return `\n🤖 Auto-trade: position closed while switching to ${strategy}. Now flat.`; }
     if (left - +want > 0.005) return `\n🚨 Auto-trade: could not trim for ${strategy} (${left} contracts left, wanted ${want}). ${keep}`;
   }
   const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long) };
   if (opts.target && e.tp) trig.take_profit_price = toPx(m, e.tp, !long);
-  try { await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig); } catch (err) { return `\n🚨 Auto-trade: could not move the stop for ${strategy} (${err.message}). ${keep} Check the stop on Kalshi.`; }
+  try { await putStop(trig); } catch (err) { return `\n🚨 Auto-trade: could not move the stop for ${strategy} (${err.message}). ${keep} Check the stop on Kalshi.`; }
   st.open = { strategy, dir: e.dir, count: left.toFixed(2), time: e.time, from };
   return `\n🤖 Auto-trade: same move, one position. ${long ? 'Long' : 'Short'} ${left.toFixed(2)} contracts handed from ${from} to ${strategy}${left < have ? ` (trimmed from ${have.toFixed(2)})` : ''}. New stop-loss ${trig.stop_loss_price}${trig.take_profit_price ? `, take-profit ${trig.take_profit_price}` : ''}; now exits on ${strategy}'s rules.`;
 }
@@ -189,9 +211,10 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
     const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long) }; // whole-position bracket: Kalshi rejects client_trigger_id here
     if (opts.target && e.tp) trig.take_profit_price = toPx(m, e.tp, !long);
     try {
-      await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig);
+      await putStop(trig);
     } catch (err) {
-      const c = await flatten(m, 'stop-loss could not be placed', ref).catch((x) => `CLOSE FAILED: ${x.message}`);
+      const c = await flatten(m, 'stop-loss could not be placed', ref, e.dir * +o.fill_count).catch((x) => `CLOSE FAILED, position may still be open with NO stop: ${x.message}`);
+      if (!/^closed/.test(c)) st.open = { strategy, dir: e.dir, count: o.fill_count, time: e.time }; // still ours: this setup's exit signal must close it
       return `\n🚨 Auto-trade: bought/sold ${o.fill_count} contracts but Kalshi refused the stop-loss (${err.message}). ${c}. CHECK KALSHI NOW.`;
     }
     st.open = { strategy, dir: e.dir, count: o.fill_count, time: e.time };
