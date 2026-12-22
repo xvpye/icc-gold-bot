@@ -35,7 +35,16 @@ function sign(ts, method, path) {
   return sig.toString('base64');
 }
 
+// Reads are retried when the connection drops. Orders are never blindly resent: see sendOrder.
 async function api(method, p, body) {
+  for (let n = 1; ; n++) {
+    try { return await call1(method, p, body); } catch (err) {
+      if (method !== 'GET' || n >= 4 || (err.status && err.status < 500)) throw err;
+      await new Promise((r) => setTimeout(r, 700 * n));
+    }
+  }
+}
+async function call1(method, p, body) {
   const path = PREFIX + p;
   const ts = String(Date.now());
   const headers = { 'KALSHI-ACCESS-KEY': K.keyId, 'KALSHI-ACCESS-TIMESTAMP': ts, 'KALSHI-ACCESS-SIGNATURE': sign(ts, method, path.split('?')[0]) };
@@ -114,9 +123,19 @@ async function putStop(trig) {
   const end = Date.now() + SETTLE_MS;
   for (;;) {
     try { return await api('PUT', `/margin/cross/positions/${K.ticker}/exit_trigger`, trig); } catch (err) {
-      if (!(/no open position/i.test(err.message) || err.status >= 500) || Date.now() >= end) throw err;
+      if (!(/no open position/i.test(err.message) || !err.status || err.status >= 500) || Date.now() >= end) throw err;
       await nap(400);
     }
+  }
+}
+
+// Send an order. If the answer is lost (dropped connection / server error) the order may still have filled,
+// so work out the fill from the change in position instead of assuming nothing happened.
+async function sendOrder(before, body) {
+  try { return await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', ...body }); } catch (err) {
+    if (err.status && err.status < 500) throw err; // Kalshi clearly refused it
+    const now = await settle((p) => Math.abs(p - before) > 1e-9);
+    return { fill_count: Math.abs(now - before).toFixed(2), unsure: true };
   }
 }
 
@@ -140,7 +159,7 @@ async function flatten(m, why, refGold, expect = 0) {
   if (!(refGold > 0)) throw new Error('no reference price to close with');
   // reduce-only IOC, priced 2% through the market: closes at the best available price, can never open or flip
   const price = toPx(m, refGold * (side === 'ask' ? 0.98 : 1.02), side === 'bid');
-  const o = await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side, count: Math.abs(pos).toFixed(2), price, time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
+  const o = await sendOrder(pos, { side, count: Math.abs(pos).toFixed(2), price, reduce_only: true });
   // Never cancel a ticker-wide stop after an IOC. Even a flat read can
   // race another entry. Kalshi tracks position_closed on position triggers.
   const left = Math.abs(await settle((p) => Math.abs(p) < 1e-9));
@@ -160,7 +179,7 @@ async function handoff(m, strategy, e, opts, st, pos, ref, acct) {
   if (!want) return `\n🤖 Auto-trade: ${strategy} agrees, but its stop is too wide for this account. ${keep}`;
   let left = have;
   if (have - +want > 0.005) { // the old stop stays in place while trimming
-    await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side: long ? 'ask' : 'bid', count: (have - +want).toFixed(2), price: toPx(m, ref * (long ? 0.98 : 1.02), !long), time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross', reduce_only: true });
+    await sendOrder(pos, { side: long ? 'ask' : 'bid', count: (have - +want).toFixed(2), price: toPx(m, ref * (long ? 0.98 : 1.02), !long), reduce_only: true });
     left = Math.abs(await settle((p) => Math.abs(p) <= +want + 0.005));
     if (!(left > 0)) { delete st.open; return `\n🤖 Auto-trade: position closed while switching to ${strategy}. Now flat.`; }
     if (left - +want > 0.005) return `\n🚨 Auto-trade: could not trim for ${strategy} (${left} contracts left, wanted ${want}). ${keep}`;
@@ -205,8 +224,8 @@ async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
     const long = e.dir === 1;
     const ref = lastClose || e.entry;
     const limit = toPx(m, ref * (1 + (long ? 1 : -1) * K.slipPct / 100), !long);
-    const o = await api('POST', '/margin/orders', { ticker: K.ticker, client_order_id: crypto.randomUUID(), side: long ? 'bid' : 'ask', count, price: limit, time_in_force: 'immediate_or_cancel', self_trade_prevention_type: 'taker_at_cross' });
-    if (!(+o.fill_count > 0)) return `\n🤖 Auto-trade: order for ${count} contracts at ${limit} did NOT fill (price moved). No position.`;
+    const o = await sendOrder(0, { side: long ? 'bid' : 'ask', count, price: limit });
+    if (!(+o.fill_count > 0)) return `\n🤖 Auto-trade: order for ${count} contracts at ${limit} did NOT fill (${o.unsure ? 'connection dropped, and Kalshi shows no position. Check Kalshi' : 'price moved'}). No position.`;
     // protect it on Kalshi right away
     const trig = { kind: 'bracket', stop_loss_price: toPx(m, e.stop, long) }; // whole-position bracket: Kalshi rejects client_trigger_id here
     if (opts.target && e.tp) trig.take_profit_price = toPx(m, e.tp, !long);
