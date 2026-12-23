@@ -1,33 +1,21 @@
 {
  "symbol": "XAUUSD",
  "source": "Twelve Data",
- "asOf": 1798057800,
- "lastClose": 3615.3055,
+ "asOf": 1798058700,
+ "lastClose": 3615.7765,
  "state": {
-  "bias": -1,
+  "bias": 0,
   "leg": null,
-  "ext": 3567.60532,
-  "zoneLevel": 3612.19477,
+  "ext": null,
+  "zoneLevel": null,
   "zoneReached": false,
   "corrExt": null,
   "triggerLevel": null,
   "dailyTrend": -1,
   "trend4h": -1,
-  "openTrade": {
-   "dir": -1,
-   "entry": 3600.71258,
-   "stop": 3620.8959,
-   "target": 3540.1626199999996,
-   "risk": 20.183320000000094,
-   "time": 1798029900
-  }
+  "openTrade": null
  },
  "events": [
-  {
-   "type": "TARGET_HIT",
-   "time": 1795570200,
-   "bias": -1
-  },
   {
    "type": "INDICATION",
    "time": 1795586400,
@@ -277,6 +265,11 @@
     "stop": 3620.8959,
     "target": 3540.1626199999996
    }
+  },
+  {
+   "type": "STOPPED",
+   "time": 1798058700,
+   "bias": -1
   }
  ],
  "swings": [],

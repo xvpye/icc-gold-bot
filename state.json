@@ -1,10 +1,10 @@
 {
  "startedAt": 1797458101,
- "lastEventTime": 1798029900,
+ "lastEventTime": 1798058700,
  "tgChat": "5109996343",
  "lastCheckin": "2026-12-23",
  "sciStartedAt": 1797493934,
- "sciLast": 1798029900,
+ "sciLast": 1798058700,
  "news": {
   "fetchedAt": 1798055145,
   "events": [
@@ -37,12 +37,6 @@
   "day": {
    "date": "2026-12-23",
    "start": 33.666412
-  },
-  "open": {
-   "strategy": "icc",
-   "dir": -1,
-   "count": "84.00",
-   "time": 1798029900
   }
  }
 }

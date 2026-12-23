@@ -3,24 +3,24 @@
  "rr": 3,
  "forward": {
   "score": {
-   "trades": 0,
+   "trades": 1,
    "wins": 0,
-   "losses": 0,
-   "open": 1,
+   "losses": 1,
+   "open": 0,
    "winRate": 0,
-   "totalR": 0,
-   "lossStreak": 0,
-   "maxDrawdownR": 0
+   "totalR": -1.02,
+   "lossStreak": 1,
+   "maxDrawdownR": -1.02
   },
   "filteredScore": {
-   "trades": 0,
+   "trades": 1,
    "wins": 0,
-   "losses": 0,
-   "open": 1,
+   "losses": 1,
+   "open": 0,
    "winRate": 0,
-   "totalR": 0,
-   "lossStreak": 0,
-   "maxDrawdownR": 0
+   "totalR": -1.02,
+   "lossStreak": 1,
+   "maxDrawdownR": -1.02
   },
   "trades": [
    {
@@ -30,9 +30,9 @@
     "stop": 3620.8959,
     "target": 3540.1626199999996,
     "risk": 20.183320000000094,
-    "exitTime": null,
-    "result": "open",
-    "R": 0,
+    "exitTime": 1798058700,
+    "result": "loss",
+    "R": -1.02,
     "filters": {
      "trend": true,
      "session": true,
@@ -44,14 +44,14 @@
  "dailyTrend": -1,
  "window": {
   "score": {
-   "trades": 6,
+   "trades": 7,
    "wins": 2,
-   "losses": 4,
-   "open": 1,
-   "winRate": 33.3,
-   "totalR": 1.92,
-   "lossStreak": 3,
-   "maxDrawdownR": -3.04
+   "losses": 5,
+   "open": 0,
+   "winRate": 28.6,
+   "totalR": 0.9,
+   "lossStreak": 4,
+   "maxDrawdownR": -4.06
   },
   "trades": [
    {
@@ -157,9 +157,9 @@
     "stop": 3620.8959,
     "target": 3540.1626199999996,
     "risk": 20.183320000000094,
-    "exitTime": null,
-    "result": "open",
-    "R": 0,
+    "exitTime": 1798058700,
+    "result": "loss",
+    "R": -1.02,
     "filters": {
      "trend": true,
      "session": true,
