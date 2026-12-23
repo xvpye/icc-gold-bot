@@ -1,31 +1,28 @@
 {
  "symbol": "XAUUSD",
  "source": "Twelve Data",
- "asOf": 1798029000,
- "lastClose": 3602.59829,
+ "asOf": 1798029900,
+ "lastClose": 3600.71258,
  "state": {
   "bias": -1,
-  "leg": 3687.85957,
+  "leg": null,
   "ext": 3567.60532,
   "zoneLevel": 3612.19477,
-  "zoneReached": true,
-  "corrExt": 3620.6959,
-  "triggerLevel": 3602.17571,
+  "zoneReached": false,
+  "corrExt": null,
+  "triggerLevel": null,
   "dailyTrend": -1,
   "trend4h": -1,
-  "openTrade": null
+  "openTrade": {
+   "dir": -1,
+   "entry": 3600.71258,
+   "stop": 3620.8959,
+   "target": 3540.1626199999996,
+   "risk": 20.183320000000094,
+   "time": 1798029900
+  }
  },
  "events": [
-  {
-   "type": "TRIGGER",
-   "time": 1795527900,
-   "bias": -1,
-   "trade": {
-    "entry": 3618.48637,
-    "stop": 3646.3751599999996,
-    "target": 3534.8200000000015
-   }
-  },
   {
    "type": "TARGET_HIT",
    "time": 1795570200,
@@ -270,6 +267,16 @@
    "time": 1797908400,
    "bias": -1,
    "zoneLevel": 3612.19477
+  },
+  {
+   "type": "TRIGGER",
+   "time": 1798029900,
+   "bias": -1,
+   "trade": {
+    "entry": 3600.71258,
+    "stop": 3620.8959,
+    "target": 3540.1626199999996
+   }
   }
  ],
  "swings": [],
