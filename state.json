@@ -2,7 +2,7 @@
  "startedAt": 1797458101,
  "lastEventTime": 1798059600,
  "tgChat": "5109996343",
- "lastCheckin": "2026-12-23",
+ "lastCheckin": "2026-12-24",
  "sciStartedAt": 1797493934,
  "sciLast": 1798059600,
  "news": {
@@ -23,7 +23,7 @@
  "turtleStartedAt": 1797544845,
  "turtleLast": 1798067700,
  "momStartedAt": 1797570945,
- "momLast": 1798056900,
+ "momLast": 1798117200,
  "lastWeekly": "2026-12-18",
  "kalshi": {
   "done": [
@@ -32,11 +32,18 @@
    "turtle:1797877800",
    "asian:1797931800",
    "london:1797944400",
-   "icc:1798029900"
+   "icc:1798029900",
+   "london:1798117200"
   ],
   "day": {
-   "date": "2026-12-23",
-   "start": 33.666412
+   "date": "2026-12-24",
+   "start": 32.127412
+  },
+  "open": {
+   "strategy": "london",
+   "dir": -1,
+   "count": "79.00",
+   "time": 1798117200
   }
  }
 }
