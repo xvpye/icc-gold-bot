@@ -6,15 +6,11 @@
  "sciStartedAt": 1797493934,
  "sciLast": 1798203600,
  "news": {
-  "fetchedAt": 1798343145,
+  "fetchedAt": 1798357545,
   "events": [
    {
-    "t": 1798032600,
-    "title": "Core PCE Price Index m/m"
-   },
-   {
-    "t": 1798032600,
-    "title": "Final GDP q/q"
+    "t": 1798657200,
+    "title": "FOMC Meeting Minutes"
    }
   ]
  },
