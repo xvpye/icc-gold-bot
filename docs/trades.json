@@ -6,7 +6,7 @@
    "trades": 1,
    "wins": 0,
    "losses": 1,
-   "open": 0,
+   "open": 1,
    "winRate": 0,
    "totalR": -1.02,
    "lossStreak": 1,
@@ -16,7 +16,7 @@
    "trades": 1,
    "wins": 0,
    "losses": 1,
-   "open": 0,
+   "open": 1,
    "winRate": 0,
    "totalR": -1.02,
    "lossStreak": 1,
@@ -38,6 +38,22 @@
      "session": true,
      "pass": true
     }
+   },
+   {
+    "time": 1798444800,
+    "dir": -1,
+    "entry": 3596.87828,
+    "stop": 3620.98116,
+    "target": 3524.56964,
+    "risk": 24.102879999999914,
+    "exitTime": null,
+    "result": "open",
+    "R": 0,
+    "filters": {
+     "trend": true,
+     "session": true,
+     "pass": true
+    }
    }
   ]
  },
@@ -47,7 +63,7 @@
    "trades": 5,
    "wins": 1,
    "losses": 4,
-   "open": 0,
+   "open": 1,
    "winRate": 20,
    "totalR": -1.08,
    "lossStreak": 4,
@@ -133,8 +149,24 @@
      "session": true,
      "pass": true
     }
+   },
+   {
+    "time": 1798444800,
+    "dir": -1,
+    "entry": 3596.87828,
+    "stop": 3620.98116,
+    "target": 3524.56964,
+    "risk": 24.102879999999914,
+    "exitTime": null,
+    "result": "open",
+    "R": 0,
+    "filters": {
+     "trend": true,
+     "session": true,
+     "pass": true
+    }
    }
   ],
-  "from": 1793943900
+  "from": 1793944800
  }
 }
