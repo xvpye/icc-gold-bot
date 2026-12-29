@@ -60,32 +60,16 @@
  "dailyTrend": -1,
  "window": {
   "score": {
-   "trades": 5,
-   "wins": 1,
+   "trades": 4,
+   "wins": 0,
    "losses": 4,
    "open": 1,
-   "winRate": 20,
-   "totalR": -1.08,
+   "winRate": 0,
+   "totalR": -4.06,
    "lossStreak": 4,
    "maxDrawdownR": -4.06
   },
   "trades": [
-   {
-    "time": 1795606200,
-    "dir": -1,
-    "entry": 3519.26749,
-    "stop": 3539.79733,
-    "target": 3457.677970000001,
-    "risk": 20.529839999999695,
-    "exitTime": 1795617900,
-    "result": "win",
-    "R": 2.98,
-    "filters": {
-     "trend": true,
-     "session": true,
-     "pass": true
-    }
-   },
    {
     "time": 1796390100,
     "dir": -1,
