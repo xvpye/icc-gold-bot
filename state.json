@@ -1,10 +1,10 @@
 {
  "startedAt": 1797458101,
- "lastEventTime": 1798610400,
+ "lastEventTime": 1798632000,
  "tgChat": "5109996343",
  "lastCheckin": "2026-12-29",
  "sciStartedAt": 1797493934,
- "sciLast": 1798610400,
+ "sciLast": 1798632000,
  "news": {
   "fetchedAt": 1798631145,
   "events": [
@@ -15,7 +15,7 @@
   ]
  },
  "asianStartedAt": 1797538545,
- "asianLast": 1798529400,
+ "asianLast": 1798632000,
  "turtleStartedAt": 1797544845,
  "turtleLast": 1798555500,
  "momStartedAt": 1797570945,
