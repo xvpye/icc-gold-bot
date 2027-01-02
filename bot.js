@@ -273,7 +273,7 @@ function statusLine(st, lastClose) {
         const n = nearNews(news, e.time);
         await notify(`⚠️ ${SYMBOL} ${side} signal SKIPPED (news)`, `Entry ${f2(e.entry)} came within ${CFG.newsMins} min of high-impact news: ${n.map((x) => `${x.title} (${etTime(x.t)} ET)`).join(', ')}.\nSci stays out around big news, so no trade and no call. The bot still tracks it on paper.`);
       } else if (e.type === 'ENTRY') {
-        const auto = await KX.onEntry('icc', e, { fit: false, target: true }, state, lastClose, nowSec);
+        const auto = await KX.onEntry('icc', e, { fit: false, target: true, dailyTrend: ss.dirD }, state, lastClose, nowSec);
         await notify(`🚨 ${SYMBOL} ${side} NOW`, `Entry ${f2(e.entry)}\nStop ${f2(e.stop)} (risk ${f2(e.risk)})\nTarget ${f2(e.tp)} (3R)${sizing(e.entry, e.stop)}${auto}\nSci rules: 1H indication → pullback → 15m continuation, daily trend agrees, inside 3 AM-noon ET.\nNot financial advice.`);
         await call(`Gold ${side.toLowerCase()} signal now. Entry ${Math.round(e.entry)}. Stop ${Math.round(e.stop)}. Target ${Math.round(e.tp)}. Check Telegram.`);
       } else {

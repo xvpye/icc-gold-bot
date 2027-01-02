@@ -54,7 +54,7 @@ After that it runs by itself every 5 minutes. GitHub sometimes delays scheduled 
 ---
 
 ## Auto-trading on Kalshi (optional, real money)
-When on, every BUY/SELL signal from all four strategies is also placed as a real order on Kalshi perpetual futures, and the exits are closed for you. Off until you set `AUTO_TRADE` to `on`.
+When on, **ICC signals that agree with the daily trend** are also placed as real orders on Kalshi perpetual futures, and the exits are closed for you. Asian-range, Turtle and London-momentum signals stay alert-only (`strategies` at the top of `kalshi.js`). Off until you set `AUTO_TRADE` to `on`.
 
 What it does on each signal:
 - Only one position at a time (Kalshi nets everything on one ticker). Signals that come while a position is open are skipped and the alert says so.

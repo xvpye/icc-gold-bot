@@ -1,5 +1,6 @@
 // Places the gold bot's signals as real orders on Kalshi perpetual futures (GOLDPERP), through Kalshi's Perps API.
 // Off unless the GitHub variable AUTO_TRADE is "on". Every order is checked first:
+//   • only the setups in AUTO_STRATEGIES (default: icc) are traded, and ICC only with the daily trend
 //   • only one bot position at a time (Kalshi nets everything on one ticker into one position)
 //   • MAX_DAILY_LOSS: no new trades once today's account equity (New York day) is down that many dollars
 //   • signal must be fresh (SIGNAL_MAX_AGE_MIN), entry uses a limit price (KALSHI_SLIPPAGE_PCT) so it can't fill far away
@@ -22,6 +23,8 @@ const K = {
   accountSize: +env('ACCOUNT_SIZE', '0'),
   riskPct: +env('RISK_PCT', '1'),
   maxLev: +env('MAX_LEVERAGE', '5'),
+  // which setups may place real trades; the others stay alert-only
+  strategies: env('AUTO_STRATEGIES', 'icc').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean),
 };
 const PREFIX = '/trade-api/v2';
 const f2 = (x) => Number(x).toFixed(2);
@@ -196,6 +199,9 @@ async function handoff(m, strategy, e, opts, st, pos, ref, acct) {
 // Called by bot.js. Returns a line for the alert, or '' when trading is off.
 async function onEntry(strategy, e, opts, state, lastClose, nowSec) {
   if (!K.on) return '';
+  if (!K.strategies.includes(strategy)) return `\n🤖 Auto-trade: alert only, no order placed (only ${K.strategies.join(', ').toUpperCase() || 'no'} signals are traded).`;
+  // ICC must agree with the daily trend. sci.js already filters this; checked again here before real money is used.
+  if (strategy === 'icc' && opts.dailyTrend !== e.dir) return '\n🤖 Auto-trade: no order placed, the signal does not match the daily trend.';
   const st = (state.kalshi = state.kalshi || {});
   const tag = `${strategy}:${e.time}`;
   if ((st.done || []).includes(tag)) return '';
@@ -265,7 +271,7 @@ module.exports = { onEntry, onExit, K, _t: { toPx, toCount, ounces, sign } };
 
 if (require.main === module && process.argv[2] === 'check') {
   (async () => {
-    console.log(`AUTO_TRADE=${K.on ? 'on' : 'off'}, ${K.base}, ticker ${K.ticker}, MAX_DAILY_LOSS $${K.maxDailyLoss || 'NOT SET'}`);
+    console.log(`AUTO_TRADE=${K.on ? 'on' : 'off'}, ${K.base}, ticker ${K.ticker}, MAX_DAILY_LOSS $${K.maxDailyLoss || 'NOT SET'}, trades only: ${K.strategies.join(', ')}`);
     console.log('perps enabled:', JSON.stringify(await api('GET', '/margin/enabled')));
     const m = await getMarket();
     console.log(`market ${m.ticker}: ${m.title}, contract_size ${m.contract_size}, multiplier ${m.underlying_multiplier}, tick ${m.tick_size}, min qty ${m.minimum_quantity}, fractional ${m.fractional_trading_enabled}`);

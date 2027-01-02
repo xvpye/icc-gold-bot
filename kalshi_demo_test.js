@@ -5,6 +5,7 @@ process.env.KALSHI_ENV = 'demo'; process.env.AUTO_TRADE = 'on';
 process.env.KALSHI_TICKER = process.env.KALSHI_DEMO_TICKER || 'KXGOLDPERP1';
 // tiny size: 2 contracts, then 1 after the handoff (0.001 oz each)
 Object.assign(process.env, { ACCOUNT_SIZE: '1', RISK_PCT: '2.5', MAX_LEVERAGE: '10', MAX_DAILY_LOSS: '1000000', KALSHI_SLIPPAGE_PCT: '2' });
+process.env.AUTO_STRATEGIES = 'icc,asian,london,turtle'; // fake-money test covers every setup
 const X = require('./kalshi.js'); const { K, _t } = X;
 if (!K.base.includes('.demo.')) { console.error('Not the demo exchange. Stopping.'); process.exit(1); }
 if (!K.keyId || !K.pem) { console.error('Add the secrets KALSHI_DEMO_API_KEY_ID and KALSHI_DEMO_PRIVATE_KEY first.'); process.exit(1); }
